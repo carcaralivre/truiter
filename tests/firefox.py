@@ -70,8 +70,8 @@ def check(client, origin):
             links.every(link => Boolean(link.textContent.trim()) === {str(wide).lower()}) &&
             getComputedStyle(nav.querySelector('[data-testid="AppTabBar_More_Menu"]')).display === 'none';""")
 
-    resize(1440)
     client.navigate(origin + "/home")
+    resize(1440)
     nav_is_aligned(True)
     resize(900)
     nav_is_aligned(False)
