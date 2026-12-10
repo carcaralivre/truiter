@@ -1,22 +1,32 @@
-# Building Truiter's script.js
+# Rebuilding Truiter
 
-`script.js` is generated: it is [Control Panel for Twitter](https://github.com/insin/control-panel-for-twitter)'s
-`script.js` with a fixed configuration folded in and the unused code removed.
-Everything else in the package (`content.js`, `nav.js`, `styles.css`, `manifest.json`) is hand-written.
+Truiter ships a generated `script.js` based on
+[Control Panel for Twitter](https://github.com/insin/control-panel-for-twitter).
+Requirements are Node.js 24 or 25, npm, Python 3, Git, GNU patch and access to
+the upstream Git repository. Packaging the source archive also requires ZIP.
 
-Requirements: Node 25 (tested with 25.6.1), npm, Python 3, git, and network access to clone the upstream repository.
+Run these commands from the project root:
 
 ```sh
-cd tools
-npm ci          # installs the pinned @babel/parser, @babel/traverse, @babel/types and recast
-sh update.sh    # clones upstream at the commit in tools/upstream-commit and regenerates ../script.js
+npm ci --prefix tools
+sh tools/update.sh
+npm test --prefix tools
+npm run typecheck --prefix tools
+sh tools/release.sh lint
+sh tools/release.sh build
+sh tools/fontes.sh
 ```
 
-- `tools/upstream-commit`: the upstream commit the shipped `script.js` was generated from.
-- `tools/pre.py`: text-level edits to the upstream file (full-width layout, page classes on `<body>`).
-- `tools/prune.mjs`: the fixed configuration (`FOLD`) and the dead-code removal (Babel + recast).
+`tools/upstream-commit` pins the upstream revision. `tools/pre.py` makes
+upstream-specific text edits, `tools/prune.mjs` applies the fixed options and
+removes unused code, and `tools/runtime.patch` applies the local runtime
+fixes to the pruned output. The update command only replaces the bundled code
+after the patch applies and the result passes the syntax check. With the same
+revision and lockfile, `script.js` is byte-identical. Use
+`git diff --exit-code -- script.js tools/upstream-commit` on a clean checkout
+to check this.
 
-The output is deterministic: the same commit and lockfile produce a byte-identical `script.js`.
-To check: run `sh update.sh` and `git diff --stat script.js` (or `diff` against the packaged file).
-
-*Em português: `script.js` é gerado pelo `tools/update.sh` a partir do commit em `tools/upstream-commit`; o resto do pacote é escrito à mão.*
+Update the patch alongside any local changes to the generated file. The
+release script stages an explicit file list for both archives. Firefox tests
+use the packaged extension against a local fixture and require the packages in
+`tests/requirements.txt`.

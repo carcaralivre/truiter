@@ -79,4 +79,15 @@ assert old in s
 s = s.replace(old, "")
 assert s.count("body:not(.Sidebar)${FULL_WIDTH_BODY_PSEUDO}") == 5
 s = s.replace("body:not(.Sidebar)${FULL_WIDTH_BODY_PSEUDO}", "body${FULL_WIDTH_BODY_PSEUDO}")
+
+# Let X open its search dropdown when the user focuses the field. Keep the
+# separate CSS rules that hide the Explore feed and tabs.
+cut("  else if (isOnExplorePage()) {\n    tweakExplorePage()\n  }\n",
+    "  else if (isOnHistoryPage()) {", "", keep_end=True)
+cut("async function tweakExplorePage() {", "\n}\n\n", "")
+old = """        // Hide explore page contents so we don't get a brief flash of them
+        // before automatically switching the page to search mode.
+"""
+assert old in s
+s = s.replace(old, "")
 open(dst, 'w').write(s)

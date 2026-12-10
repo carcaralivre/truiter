@@ -272,8 +272,14 @@ while (changed) {
     BlockStatement(path) {
       let body = path.node.body
       let i = body.findIndex(s => t.isReturnStatement(s) || t.isThrowStatement(s))
-      if (i != -1 && body.slice(i + 1).some(s => !t.isFunctionDeclaration(s))) {
-        path.node.body = body.slice(0, i + 1).concat(body.slice(i + 1).filter(s => t.isFunctionDeclaration(s))); changed = true
+      if (i === -1) return
+      const unreachable = path.get('body').slice(i + 1)
+      // Even unreachable statements can introduce hoisted or lexical bindings.
+      for (const statement of unreachable) {
+        if (statement.isExpressionStatement() || statement.isReturnStatement() || statement.isThrowStatement()) {
+          statement.remove()
+          changed = true
+        }
       }
     },
     EmptyStatement(path) {
@@ -341,9 +347,7 @@ function isTestContext(path) {
 }
 
 function isPure(node) {
-  if (t.isCallExpression(node) && t.isIdentifier(node.callee) && /^(is|should)[A-Z]/.test(node.callee.name) && node.arguments.every(isPure)) return true
   return isConst(node) || t.isIdentifier(node) || t.isArrowFunctionExpression(node) || t.isFunctionExpression(node) ||
-    (t.isMemberExpression(node) && !node.computed && isPure(node.object)) ||
     (t.isUnaryExpression(node, {operator: '!'}) && isPure(node.argument)) ||
     (t.isLogicalExpression(node) && isPure(node.left) && isPure(node.right)) ||
     (t.isBinaryExpression(node) && isPure(node.left) && isPure(node.right))
@@ -351,9 +355,14 @@ function isPure(node) {
 
 function isRemovableInit(init) {
   if (isConst(init) || t.isFunctionExpression(init) || t.isArrowFunctionExpression(init) || t.isRegExpLiteral(init) ||
-      t.isObjectExpression(init) || t.isArrayExpression(init) || t.isIdentifier(init)) return true
+      t.isIdentifier(init)) return true
+  if (t.isObjectExpression(init)) {
+    return init.properties.every(property =>
+      (t.isObjectProperty(property) && !property.computed && isRemovableInit(property.value)) ||
+      (t.isObjectMethod(property) && !property.computed))
+  }
+  if (t.isArrayExpression(init)) return init.elements.every(element => !element || isRemovableInit(element))
   if (t.isNewExpression(init) && t.isIdentifier(init.callee) && ['Map', 'Set', 'WeakMap', 'WeakSet'].includes(init.callee.name)) return true
-  if (t.isCallExpression(init) && (t.isArrowFunctionExpression(init.callee) || t.isFunctionExpression(init.callee))) return true
   return false
 }
 

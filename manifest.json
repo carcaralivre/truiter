@@ -15,6 +15,12 @@
   "content_scripts": [
     {
       "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["script.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
       "css": ["styles.css"],
       "js": ["content.js"],
       "run_at": "document_start"
@@ -23,12 +29,6 @@
       "matches": ["https://x.com/*", "https://twitter.com/*"],
       "js": ["nav.js"],
       "run_at": "document_idle"
-    }
-  ],
-  "web_accessible_resources": [
-    {
-      "matches": ["https://x.com/*", "https://twitter.com/*"],
-      "resources": ["script.js"]
     }
   ],
   "icons": { "48": "icons/truiter.svg", "96": "icons/truiter.svg" }

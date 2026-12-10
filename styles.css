@@ -21,7 +21,7 @@ body.LightsOut:not(.Search, .Chat, .Calls, .Grok) div[data-testid="primaryColumn
 
 /* Explore: no "Try searching for…" box under the field while it is empty.
    Suggestions still show once something is typed. */
-body.Explore main:has(input[data-testid="SearchBox_Search_Input"]:placeholder-shown) [id^="typeaheadDropdown"] {
+body.Explore main form[role="search"]:has(input[data-testid="SearchBox_Search_Input"]:placeholder-shown) [id^="typeaheadDropdown"] {
   display: none !important;
 }
 
@@ -32,6 +32,6 @@ div[data-testid="GrokDrawer"] {
 }
 
 /* "More" (a <button>) is replaced by Lists and Settings, added by nav.js. */
-header nav [data-testid="AppTabBar_More_Menu"] {
+header nav.truiter-nav-ready [data-testid="AppTabBar_More_Menu"] {
   display: none !important;
 }
