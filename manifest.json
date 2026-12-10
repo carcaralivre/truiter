@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Truiter",
-  "version": "1.12",
+  "version": "2.0",
   "description": "Devolve o Twitter cronológico, sem os penduricalhos do X.",
   "browser_specific_settings": {
     "gecko": {
@@ -31,5 +31,5 @@
       "run_at": "document_idle"
     }
   ],
-  "icons": { "48": "icons/truiter.svg", "96": "icons/truiter.svg" }
+  "icons": { "128": "icons/truiter.png" }
 }

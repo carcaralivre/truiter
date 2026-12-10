@@ -8,7 +8,7 @@
 - Tags: twitter, x, cronológico, limpar
 - Licença: MIT (a mesma do Control Panel for Twitter; ver NOTICE)
 - Site: (repositório, se criar) · Suporte: (seu e-mail)
-- Ícone: `icone-128.png`
+- Ícone: `icons/truiter.png` (o mesmo ícone da extensão instalada)
 - Capturas: 1) Home em largura total, aba Following · 2) barra lateral com Lists e Settings (você tira)
 
 ## Descrição

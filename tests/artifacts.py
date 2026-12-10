@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 version = json.loads((root / "manifest.json").read_text())["version"]
 runtime = {
     "manifest.json", "script.js", "content.js", "nav.js", "styles.css",
-    "README.md", "LICENSE", "NOTICE", "icons/truiter.svg",
+    "README.md", "LICENSE", "NOTICE", "icons/truiter.png",
 }
 source = runtime | {"BUILD.md"} | {
     f"tools/{name}" for name in (
