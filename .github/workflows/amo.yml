@@ -1,0 +1,48 @@
+name: Publicar no AMO
+
+# Publica uma nova versão no addons.mozilla.org sempre que o manifest.json
+# muda na main. Lembre de aumentar o "version" no PR: o AMO recusa versões
+# repetidas. Também dá pra rodar na mão em Actions > Publicar no AMO.
+#
+# O script.js é gerado, então o envio leva junto o zip de fontes
+# (tools/fontes.sh), como o AMO exige.
+on:
+  push:
+    branches: [main]
+    paths: [manifest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: amo
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --prefix tools
+      # O script.js enviado precisa ser o que as fontes geram.
+      - run: |
+          sh tools/update.sh
+          git diff --exit-code -- script.js tools/upstream-commit
+      - run: |
+          npm test --prefix tools
+          npm run typecheck --prefix tools
+          sh tools/release.sh lint
+      # --approval-timeout=0: envia e termina, sem esperar a revisão do AMO.
+      - run: |
+          fontes=$(sh tools/fontes.sh)
+          sh tools/release.sh sign --channel=listed --approval-timeout=0 --upload-source-code "$fontes"
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
