@@ -1,0 +1,36 @@
+name: Extension checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: browser-actions/setup-firefox@v1
+      - run: npm ci --prefix tools
+      - run: |
+          sh tools/update.sh
+          git diff --exit-code -- script.js tools/upstream-commit
+      - run: |
+          npm test --prefix tools
+          npm run typecheck --prefix tools
+          sh tools/release.sh lint
+      - run: |
+          sh tools/release.sh build
+          sh tools/fontes.sh
+          python3 tests/artifacts.py
+      - run: |
+          python3 -m pip install -r tests/requirements.txt
+          python3 tests/firefox.py

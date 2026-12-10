@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><title>Home / X</title><script>addEventListener("error", event => document.documentElement.dataset.truiterError = event.message + " " + event.lineno); addEventListener("unhandledrejection", event => document.documentElement.dataset.truiterError = event.reason?.stack ?? String(event.reason));</script><style>
+html { font-size: 15px; } nav { display: flex; flex-direction: column; align-items: flex-start; width: max-content; }
+nav a { display: flex; padding: 12px; text-decoration: none; }
+nav a > div { display: flex; align-items: center; }
+nav svg { display: block; width: 26px; height: 26px; }
+nav span { margin: 0 20px; }
+nav .compact { padding-inline: 22px; }
+form { position: relative; }
+[id^="typeaheadDropdown"] { min-height: 20px; border: 1px solid; }
+</style>
+<div id="react-root"><div><div id="layers"><div></div></div><div style="display:flex"><header role="banner"><nav>
+<a data-testid="AppTabBar_Home_Link" aria-label="Home" href="/home"><div><svg><path d="M0 0h24v24z"/></svg></div></a>
+<a data-testid="AppTabBar_Profile_Link" aria-label="Profile" href="/tester"><div><svg><path d="M0 0h24v24z"/></svg></div></a>
+<button data-testid="AppTabBar_More_Menu">More</button></nav></header>
+<main role="main"><div><div data-testid="primaryColumn"></div><div data-testid="sidebarColumn"></div></div></main></div></div></div>
+<script>
+const root = document.querySelector('#react-root > div');
+root.__reactPropsFixture = {children: {props: {children: {props: {history: {push: navigate}}}}}};
+function layout() {
+  for (const a of document.querySelectorAll('header nav a[data-testid]')) {
+    const compact = innerWidth < 1100;
+    a.classList.toggle('compact', compact);
+    const label = a.querySelector('span');
+    if (compact) label?.remove();
+    else if (!label) {
+      const span = document.createElement('span');
+      span.textContent = a.getAttribute('aria-label');
+      a.firstElementChild.append(span);
+    }
+  }
+}
+function navigate(href) {
+  history.pushState({}, '', href);
+  render();
+}
+function render() {
+  const path = location.pathname;
+  const result = path === '/search';
+  document.title = path === '/explore' ? 'Explore / X' : result ? 'firefox - Search / X' : path.endsWith('/lists/123') ? 'Example / X' : 'Home / X';
+  const region = document.querySelector(result ? '[data-testid="sidebarColumn"]' : '[data-testid="primaryColumn"]');
+  document.querySelector('form')?.remove();
+  region.innerHTML = '<form role="search"><input data-testid="SearchBox_Search_Input" placeholder="Search"><div></div></form>';
+  const input = region.querySelector('input');
+  if (result) input.value = new URLSearchParams(location.search).get('q') || '';
+  const suggestions = () => { input.removeAttribute("placeholder");
+    const dropdown = document.createElement('div');
+    dropdown.id = 'typeaheadDropdown-fixture';
+    dropdown.textContent = input.value ? 'Suggestion for ' + input.value : '';
+    input.parentElement.lastElementChild.replaceChildren(dropdown);
+  };
+  input.onfocus = suggestions;
+  input.oninput = suggestions;
+  input.onblur = () => input.parentElement.lastElementChild.replaceChildren();
+  input.form.onsubmit = event => { event.preventDefault(); navigate('/search?q=' + encodeURIComponent(input.value)); };
+}
+addEventListener('resize', layout);
+addEventListener('popstate', render);
+function replaceNavigation() {
+  const nav = document.querySelector('header nav');
+  const replacement = nav.cloneNode(true);
+  replacement.classList.remove('truiter-nav-ready');
+  replacement.querySelectorAll('.truiter-nav').forEach(link => link.remove());
+  nav.replaceWith(replacement);
+  layout();
+}
+function showBlockMenu(account, dialogAccount) {
+  const menu = document.createElement('div');
+  const item = document.createElement('button');
+  item.dataset.testid = 'block';
+  item.textContent = 'Block @' + account;
+  item.addEventListener('click', () => {
+    menu.remove();
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const heading = document.createElement('h2');
+    heading.textContent = 'Block @' + dialogAccount + '?';
+    const confirm = document.createElement('button');
+    confirm.dataset.testid = 'confirmationSheetConfirm';
+    confirm.textContent = 'Block';
+    confirm.addEventListener('click', () => {
+      document.body.dataset.blocked = dialogAccount;
+      dialog.remove();
+    });
+    dialog.append(heading, confirm);
+    document.querySelector('#layers').append(dialog);
+  });
+  menu.append(item);
+  document.querySelector('#layers').append(menu);
+}
+function showListMenu() {
+  const popup = document.createElement('div');
+  popup.innerHTML = '<div><div><div><div role="menuitem"><span>Switch</span><svg><path d="M3 2h18.61l-3.5 7 3.5 7H5v6H3V2zm2 12h13.38l-2.5-5 2.5-5H5v10z"/></svg></div></div></div></div>';
+  document.querySelector('#layers').append(popup);
+}
+layout();
+render();
+</script>

@@ -5,7 +5,7 @@
 const ITEMS = [
   {
     id: "lists",
-    href: user => `/${user}/lists`,
+    href: /** @param {string} user */ user => `/${user}/lists`,
     label: { en: "Lists", pt: "Listas" },
     path: "M3 4.5C3 3.12 4.12 2 5.5 2h13C19.88 2 21 3.12 21 4.5v15c0 1.38-1.12 2.5-2.5 2.5h-13C4.12 22 3 20.88 3 19.5v-15zM5.5 4c-.28 0-.5.22-.5.5v15c0 .28.22.5.5.5h13c.28 0 .5-.22.5-.5v-15c0-.28-.22-.5-.5-.5h-13zM16 10H8V8h8v2zm-8 2h8v2H8v-2z",
   },
@@ -19,41 +19,90 @@ const ITEMS = [
 
 const NAV = "header nav";
 
+/** @typedef {{push: (href: string) => void}} XRouter */
+/** @typedef {Element & Record<string, {children?: {props?: {children?: {props?: {history?: XRouter}}}}}>} ReactRoot */
+
 // X's router (the history object from the app's top-level React props), read
 // through the page's own wrapper of the root element, where React keeps it.
 function xRouter() {
   try {
-    const root = document.getElementById("react-root")?.firstElementChild;
+    const root = /** @type {(Element & {wrappedJSObject?: ReactRoot}) | null | undefined} */ (
+      document.getElementById("react-root")?.firstElementChild
+    );
     const raw = root?.wrappedJSObject ?? root;
     if (!raw) return null;
     const key = Object.keys(raw).find(k => k.startsWith("__reactProps"));
-    const history = raw[key]?.children?.props?.children?.props?.history;
+    const props = key && /** @type {ReactRoot} */ (raw)[key];
+    const history = props ? props.children?.props?.children?.props?.history : undefined;
     return typeof history?.push === "function" ? history : null;
   } catch {
     return null;
   }
 }
 const MORE = '[data-testid="AppTabBar_More_Menu"]'; // a <button> on current X
+/** @type {Element | null} */
+let mountedNav = null;
+/** @type {Element | null} */
+let mountedMore = null;
+/** @type {Element | null} */
+let mountedProfile = null;
+/** @type {Element | null} */
+let observedTemplate = null;
+const templateObserver = new MutationObserver(syncNavItems);
+const navObserver = new MutationObserver(() => {
+  if (!mountedNav?.contains(observedTemplate ?? null) ||
+      !mountedNav.contains(mountedMore ?? null) ||
+      !mountedNav.contains(mountedProfile ?? null) ||
+      mountedNav.querySelectorAll(".truiter-nav").length !== ITEMS.length) {
+    syncNavItems();
+  }
+});
 
-function addNavItems() {
-  const nav = document.querySelector(NAV);
-  const more = nav?.querySelector(MORE);
-  if (!nav || !more || nav.querySelector(".truiter-nav")) return;
+function syncNavItems() {
+  const nav = mountedNav;
+  if (!nav) return;
+  const more = nav.querySelector(MORE);
+  mountedMore = more;
+  if (!more) {
+    nav.classList.remove("truiter-nav-ready");
+    return;
+  }
 
-  const pathOf = a => new URL(a.getAttribute("href") ?? "", location.origin).pathname;
+  /** @param {Element} link */
+  const pathOf = link => {
+    const href = link.getAttribute("href");
+    try { return href ? new URL(href, location.origin).pathname : ""; }
+    catch { return ""; }
+  };
   const profile = nav.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
+  mountedProfile = profile;
   const user = profile && pathOf(profile).slice(1);
-  if (!user) return;
+  if (!user) {
+    nav.classList.remove("truiter-nav-ready");
+    return;
+  }
 
   // Copy a link that isn't the current page, so the copy doesn't carry the
   // bold "you are here" style or a notification badge.
   const template = [profile, nav.querySelector('a[data-testid="AppTabBar_Home_Link"]')]
     .find(a => a && pathOf(a) !== location.pathname && a.querySelector("svg path"));
-  if (!template) return;
+  if (!template) {
+    nav.classList.remove("truiter-nav-ready");
+    return;
+  }
+
+  if (observedTemplate !== template) {
+    templateObserver.disconnect();
+    templateObserver.observe(template, {
+      attributes: true, attributeFilter: ["class", "style", "href", "aria-current"],
+      childList: true, subtree: true,
+    });
+    observedTemplate = template;
+  }
 
   const lang = document.documentElement.lang?.startsWith("pt") ? "pt" : "en";
   for (const item of ITEMS) {
-    const a = template.cloneNode(true);
+    const a = /** @type {HTMLAnchorElement} */ (template.cloneNode(true));
     a.classList.add("truiter-nav");
     a.id = `truiter-nav-${item.id}`;
     a.removeAttribute("data-testid");
@@ -63,6 +112,7 @@ function addNavItems() {
     a.setAttribute("aria-label", item.label[lang]);
 
     const svg = a.querySelector("svg");
+    if (!svg) return;
     svg.replaceChildren();
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("d", item.path);
@@ -72,21 +122,54 @@ function addNavItems() {
     const spans = [...a.querySelectorAll("span")];
     const label = spans.find(s => s.childElementCount === 0 && s.textContent.trim());
     if (label) label.textContent = item.label[lang];
-    for (const s of spans) if (s !== label && !s.contains(label)) s.remove();
+    for (const s of spans) {
+      if (!s.contains(label ?? null) && !s.contains(svg)) s.remove();
+    }
+
+    const existing = nav.querySelector(`a#${a.id}`);
+    if (existing) {
+      // Keep focus on the link while X adds or removes labels and changes
+      // the padding of its own links at the compact breakpoint.
+      existing.className = a.className;
+      existing.setAttribute("style", a.style.cssText);
+      existing.setAttribute("href", href);
+      existing.setAttribute("aria-label", item.label[lang]);
+      existing.replaceChildren(...a.childNodes);
+      if (existing.parentElement !== more.parentElement) more.before(existing);
+      continue;
+    }
 
     // Navigate inside the app, like X's own links do, instead of reloading.
     a.addEventListener("click", event => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const router = xRouter();
       if (!router) return; // plain navigation, with a reload
-      event.preventDefault();
-      router.push(href);
+      try {
+        router.push(a.getAttribute("href") ?? href);
+        event.preventDefault();
+      } catch {
+        // The native link still works if X changes its private router.
+      }
     });
 
     more.before(a);
   }
+  nav.classList.add("truiter-nav-ready");
 }
 
-addNavItems();
-// X re-renders the nav on its own schedule (login, layout changes, navigation).
-new MutationObserver(addNavItems).observe(document.documentElement, { childList: true, subtree: true });
+function mountNav() {
+  if (mountedNav?.isConnected) return;
+  navObserver.disconnect();
+  templateObserver.disconnect();
+  observedTemplate = null;
+  mountedMore = null;
+  mountedProfile = null;
+  mountedNav = document.querySelector(NAV);
+  if (!mountedNav) return;
+  navObserver.observe(mountedNav, { childList: true, subtree: true });
+  syncNavItems();
+}
+
+mountNav();
+// Outside the header, check only whether the mounted nav is still attached.
+new MutationObserver(mountNav).observe(document.documentElement, { childList: true, subtree: true });

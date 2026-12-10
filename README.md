@@ -10,9 +10,9 @@ Versão enxuta do [Control Panel for Twitter](https://github.com/insin/control-p
 - Conteúdo, mídias e cards em largura total, sem a coluna lateral, em todas as páginas (menos nos resultados de busca, onde fica o campo de pesquisa).
 
 **Melhorias**
-- Bloqueio sem confirmação.
+- Bloqueio rápido quando o diálogo confirma a mesma conta.
 - Esconde citações e respostas de contas bloqueadas e silenciadas, e o conteúdo sugerido na busca.
-- Nas listas, o menu da lista ganha "Desativar/Ativar Retweets" (a escolha fica salva).
+- Nas listas, o menu da lista ganha "Desativar/Ativar Retweets" (a preferência global fica salva e é sincronizada entre abas).
 - Na página de citações de um tweet, esconde o tweet citado repetido.
 
 **Correções do X**
@@ -33,17 +33,30 @@ Versão enxuta do [Control Panel for Twitter](https://github.com/insin/control-p
 ## Desenvolvimento
 
 ```sh
-npx web-ext lint    # valida
-npx web-ext build   # gera o .zip em web-ext-artifacts/
-npx web-ext sign --channel=unlisted --api-key=… --api-secret=…   # assina e gera o .xpi
-npx web-ext sign --channel=listed --api-key=… --api-secret=…     # submete à revisão da loja (addons.mozilla.org)
+npm ci --prefix tools
+npm test --prefix tools
+npm run typecheck --prefix tools
+sh tools/release.sh lint
+sh tools/release.sh build
+sh tools/fontes.sh
 ```
 
-Toda alteração precisa de um novo `version` no `manifest.json` antes de assinar.
+O build e o ZIP de fontes incluem somente os arquivos de suas listas de distribuição.
+Para testar o pacote no Firefox 142 ou superior com uma página local, instale
+`tests/requirements.txt` em um ambiente virtual e execute `python3 tests/firefox.py`
+após o build. A variável `TRUITER_FIREFOX` pode apontar para outro binário do Firefox.
+
+Antes de assinar, incremente a versão em `manifest.json`. Para a AMO, execute
+`sh tools/release.sh sign --channel=listed` com as credenciais configuradas via
+`WEB_EXT_API_KEY` e `WEB_EXT_API_SECRET`, e anexe o ZIP de fontes. Use
+`--channel=unlisted` para distribuição própria.
 
 ## Atualizar a partir do original
 
-Quando o X mudar algo e o Control Panel for Twitter corrigir, rode `tools/update.sh`: ele baixa a versão mais recente, fixa as configurações (objeto `FOLD` em `tools/prune.mjs`) e regenera o `script.js`. Para mudar uma opção, edite o `FOLD` e rode de novo.
+`sh tools/update.sh` reconstrói a partir do commit fixado em `tools/upstream-commit`.
+Para atualizar o upstream, execute `sh tools/update.sh <commit>` ou
+`sh tools/update.sh main` e revise o resultado. O processo aplica as preferências
+de `tools/prune.mjs` e as correções locais de `tools/runtime.patch`.
 
 ## Licença
 

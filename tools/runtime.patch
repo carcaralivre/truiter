@@ -1,0 +1,1205 @@
+--- script.js
++++ script.js
+@@ -1,66 +1,51 @@
+ void function() {
+ 
+-const XMLHttpRequest_open = XMLHttpRequest.prototype.open
+-XMLHttpRequest.prototype.open = function(method, url) {
+-  if (!userSortedFollowing && url.includes('/HomeLatestTimeline')) {
+-    if (method.toUpperCase() == 'GET') {
+-      try {
+-        let request = new URL(url)
+-        let params = new URLSearchParams(request.search)
+-        let variables = JSON.parse(decodeURIComponent(params.get('variables')))
+-        if (typeof variables?.enableRanking == 'boolean') {
+-          if (variables.enableRanking != false) {
+-            variables.enableRanking = false
+-            params.set('variables', JSON.stringify(variables))
+-            url = `${request.origin}${request.pathname}?${params.toString()}`
++const nativeXhrOpen = XMLHttpRequest.prototype.open
++const nativeXhrSend = XMLHttpRequest.prototype.send
++const timelinePosts = new WeakSet()
++
++function disableTimelineRanking(variables) {
++  if (variables?.enableRanking !== true) return false
++  variables.enableRanking = false
++  return true
++}
++
++XMLHttpRequest.prototype.open = function(method, url, ...options) {
++  timelinePosts.delete(this)
++  let timelinePost = false
++  if (!userSortedFollowing) {
++    try {
++      const request = new URL(url, document.baseURI)
++      if (request.origin === location.origin && /^\/i\/api\/graphql\/[^/]+\/HomeLatestTimeline$/.test(request.pathname)) {
++        const verb = String(method).toUpperCase()
++        timelinePost = verb === 'POST'
++        if (verb === 'GET') {
++          const variables = JSON.parse(request.searchParams.get('variables'))
++          if (disableTimelineRanking(variables)) {
++            request.searchParams.set('variables', JSON.stringify(variables))
++            url = request.href
+           }
+-        } else {
+-          warn('sortFollowing: typeof variables.enableRanking is', typeof variables?.enableRanking)
+         }
+-      } catch (e) {
+-        error('sortFollowing: error patching enableRanking', e)
+       }
+-    } else {
+-      // @ts-expect-error
+-      this._method = method.toUpperCase()
+-      // @ts-expect-error
+-      this._url = url
++    } catch {
++      // Leave unsupported URLs and payloads to the native implementation.
+     }
+   }
+-
+-  return XMLHttpRequest_open.apply(this, [method, url])
++  const result = nativeXhrOpen.apply(this, arguments.length < 2 ? arguments : [method, url, ...options])
++  if (timelinePost) timelinePosts.add(this)
++  return result
+ }
+ 
+-const XMLHttpRequest_send = XMLHttpRequest.prototype.send
+ XMLHttpRequest.prototype.send = function(body) {
+-  if (
+-    !body ||
+-    // @ts-expect-error
+-    this._method != 'POST' || !this._url
+-  ) return XMLHttpRequest_send.apply(this, [body])
+-
+-  if (!userSortedFollowing &&
+-      // @ts-expect-error
+-      this._url?.includes('/HomeLatestTimeline')) {
++  if (!userSortedFollowing && timelinePosts.has(this) && typeof body === 'string') {
+     try {
+-      let data = JSON.parse(body)
+-      if (data?.variables != null && typeof data.variables == 'object') {
+-        let variables = data.variables
+-        if (typeof variables?.enableRanking == 'boolean') {
+-          if (variables.enableRanking != false) {
+-            variables.enableRanking = false
+-            body = JSON.stringify(data)
+-          }
+-        } else {
+-          warn('sortFollowing: typeof variables.enableRanking is', typeof variables?.enableRanking)
+-        }
+-      }
+-    } catch (e) {
+-      error('sortFollowing: error patching enableRanking', e)
++      const data = JSON.parse(body)
++      if (disableTimelineRanking(data?.variables)) body = JSON.stringify(data)
++    } catch {
++      // XHR also accepts bodies that are not GraphQL JSON.
+     }
+   }
+-
+-  return XMLHttpRequest_send.apply(this, [body])
++  return nativeXhrSend.apply(this, arguments.length ? [body] : [])
+ }
+ 
+ /** @type {boolean} */
+@@ -306,17 +291,31 @@
+ const TWITTER_MEDIA_ASSIST_BUTTON_SELECTOR = '.tva-download-icon, .tva-modal-download-icon'
+ 
+ /** `true` when a 'Block @${user}' menu item was clicked in the last popup. */
+-let blockMenuItemClicked = false
++let blockIntent
++let blockIntentTimer
+ 
+-/** `true` when a 'Block @${user}' menu item was seen in the last popup. */
+-let blockMenuItemSeen = false
++function clearBlockIntent() {
++  clearTimeout(blockIntentTimer)
++  blockIntent = null
++}
++
++function blockAccount(text) {
++  return /^(?:Block|Bloquear)\s+@([a-z0-9_]{1,20})[?？]?$/i.exec(text?.trim())?.[1].toLowerCase()
++}
++
++document.addEventListener('click', event => {
++  if (!event.isTrusted || !(event.target instanceof Element)) return
++  clearBlockIntent()
++  const item = event.target.closest(`#layers ${Selectors.BLOCK_MENU_ITEM}`)
++  const account = blockAccount(item?.textContent)
++  if (!account) return
++  blockIntent = {account, path: location.pathname}
++  blockIntentTimer = setTimeout(clearBlockIntent, 1200)
++}, true)
+ 
+ /** `true` if the user has used the Following "Sort by" menu */
+ let userSortedFollowing = false
+ 
+-/** `true` if the user has used the "Sort replies" menu */
+-let userSortedReplies = false
+-
+ /** Notification count in the title (including any spaces), e.g. `'(1) '`. */
+ let currentNotificationCount = ''
+ 
+@@ -413,6 +412,7 @@
+  * @type {Map<string, import("./types").Disconnectable>}
+  */
+ let pageObservers = new Map()
++let pageSetup = new AbortController()
+ 
+ /** @type {number} */
+ let selectedHomeTabIndex = -1
+@@ -665,56 +665,45 @@
+  *   stopIf?: () => boolean
+  *   timeout?: number
+  *   context?: Document | HTMLElement
++ *   signal?: AbortSignal
++ *   predicate?: (candidate: Element) => boolean
+  * }?} options
+  * @returns {Promise<HTMLElement | null>}
+  */
+ function getElement(selector, {
+-  name = null,
+   stopIf = null,
+-  timeout = Infinity,
++  timeout = 15000,
+   context = document,
++  signal = stopIf?.signal,
++  predicate,
+ } = {}) {
+-  return new Promise((resolve) => {
+-    let startTime = Date.now()
+-    let rafId
+-    let timeoutId
+-
+-    function stop($element, reason) {
+-      if ($element == null) {
+-        warn(`stopped waiting for ${name || selector} after ${reason}`)
+-      }
+-      else if (Date.now() > startTime) {
+-        log(`${name || selector} appeared after ${Date.now() - startTime}ms`)
+-      }
+-      if (rafId) {
+-        cancelAnimationFrame(rafId)
+-      }
+-      if (timeoutId) {
+-        clearTimeout(timeoutId)
+-      }
+-      resolve($element)
+-    }
+-
+-    if (timeout !== Infinity) {
+-      timeoutId = setTimeout(stop, timeout, null, `${timeout}ms timeout`)
++  return new Promise(resolve => {
++    let timer
++    const observer = new MutationObserver(check)
++    function finish(element = null) {
++      clearTimeout(timer)
++      observer.disconnect()
++      signal?.removeEventListener('abort', abort)
++      resolve(element)
+     }
+-
+-    function queryElement() {
+-      if (stopIf?.() === true) {
+-        stop(null, 'stopIf condition met')
+-        return
+-      }
+-
+-      let $element = context.querySelector(selector)
+-      if ($element) {
+-        stop($element)
+-      }
+-      else {
+-        rafId = requestAnimationFrame(queryElement)
+-      }
++    function abort() { finish() }
++    function check() {
++      if (signal?.aborted || stopIf?.() || (context !== document && !context.isConnected)) {
++        finish()
++        return true
++      }
++      const element = predicate
++        ? Array.from(context.querySelectorAll(selector)).find(predicate)
++        : context.querySelector(selector)
++      if (!element) return false
++      finish(element)
++      return true
+     }
+ 
+-    queryElement()
++    if (check()) return
++    observer.observe(context, {childList: true, subtree: true, attributes: true})
++    signal?.addEventListener('abort', abort, {once: true})
++    timer = setTimeout(abort, timeout)
+   })
+ }
+ 
+@@ -724,27 +713,29 @@
+   }
+   let reactPropsKey = Object.keys($reactRoot.firstElementChild).find(key => key.startsWith('__reactProps'))
+   if (reactPropsKey) {
+-    return $reactRoot.firstElementChild[reactPropsKey].children?.props?.children?.props
++    return $reactRoot.firstElementChild[reactPropsKey]?.children?.props?.children?.props
+   }
+ }
+ 
+ function getState() {
+   let props = getTopLevelProps()
+   if (props) {
+-    let state = props.store?.getState()
++    let state = props.store?.getState?.()
+     if (state) return state
+   }
+ }
+ 
+-let accountLocationCache = new Map()
++const accountLocationCache = new Map()
++const accountLocationCacheLimit = 128
+ 
+-async function getAccountLocation(screenName) {
+-  if (!accountLocationCache.has(screenName)) {
+-    let csrfToken = document.cookie.split('; ').find(c => c.startsWith('ct0='))?.split('=')[1]
+-    let response = await fetch(
++async function requestAccountLocation(screenName) {
++  try {
++    const csrfToken = document.cookie.split('; ').find(c => c.startsWith('ct0='))?.slice(4)
++    const response = await fetch(
+       `/i/api/graphql/XRqGa7EeokUU5kppkh13EA/AboutAccountQuery?variables=${encodeURIComponent(JSON.stringify({screenName}))}`,
+       {
+-        credentials: 'include',
++        credentials: 'same-origin',
++        signal: AbortSignal.timeout(5000),
+         headers: {
+           'authorization': 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA',
+           'content-type': 'application/json',
+@@ -755,18 +746,32 @@
+         }
+       }
+     )
+-    if (response.ok) {
+-      try {
+-        let body = await response.json()
+-        accountLocationCache.set(screenName, body.data?.user_result_by_screen_name?.result?.about_profile)
+-      } catch(e) {
+-        error('error getting account location for', screenName, e)
+-      }
+-    } else {
+-      error(response.status, 'response getting account location for', screenName)
+-    }
++    if (!response.ok) return null
++    const body = await response.json()
++    return body.data?.user_result_by_screen_name?.result?.about_profile ?? null
++  } catch {
++    return null
+   }
+-  return accountLocationCache.get(screenName)
++}
++
++function getAccountLocation(screenName) {
++  if (!/^[a-z0-9_]{1,20}$/i.test(screenName)) return Promise.resolve(null)
++  const key = screenName.toLowerCase()
++  const cached = accountLocationCache.get(key)
++  if (cached && Date.now() < cached.expires) {
++    accountLocationCache.delete(key)
++    accountLocationCache.set(key, cached)
++    return cached.promise
++  }
++  const entry = {expires: Infinity, promise: requestAccountLocation(screenName).then(result => {
++    entry.expires = Date.now() + (result ? 15 * 60_000 : 30_000)
++    return result
++  })}
++  accountLocationCache.set(key, entry)
++  if (accountLocationCache.size > accountLocationCacheLimit) {
++    accountLocationCache.delete(accountLocationCache.keys().next().value)
++  }
++  return entry.promise
+ }
+ 
+ function getStateEntities() {
+@@ -912,13 +917,7 @@
+  * @returns {() => boolean}
+  */
+ function pageIsNot(page) {
+-  return function() {
+-    let pageChanged = page != currentPage
+-    if (pageChanged) {
+-      log('pageIsNot', {page, currentPage})
+-    }
+-    return pageChanged
+-  }
++  return Object.assign(() => page !== currentPage, {signal: pageSetup.signal})
+ }
+ 
+ /**
+@@ -926,7 +925,7 @@
+  * @returns {() => boolean}
+  */
+ function pathIsNot(path) {
+-  return () => path != lastUrlPath
++  return Object.assign(() => path !== lastUrlPath, {signal: pageSetup.signal})
+ }
+ 
+ /**
+@@ -935,17 +934,17 @@
+  * @returns {() => boolean}
+  */
+ function registerModalSetup(name) {
+-  let cancelled = false
++  const controller = new AbortController()
+   modalObservers.get(name)?.disconnect()
+-  let setup = {
++  const setup = {
+     name,
+     disconnect() {
+-      cancelled = true
+-      if (modalObservers.get(name) == setup) modalObservers.delete(name)
++      controller.abort()
++      if (modalObservers.get(name) === setup) modalObservers.delete(name)
+     },
+   }
+   modalObservers.set(name, setup)
+-  return () => cancelled
++  return Object.assign(() => controller.signal.aborted, {signal: controller.signal})
+ }
+ 
+ /**
+@@ -964,18 +963,6 @@
+   return n == 1 ? '' : 's'
+ }
+ 
+-/**
+- * @param {Element} $tweetButtonText
+- */
+-function setTweetButtonText($tweetButtonText) {
+-  let currentText = $tweetButtonText.textContent
+-  if (currentText == getString('TWEET') || currentText == getString('TWEET_ALL')) return
+-  $tweetButtonText.textContent = currentText == getString('POST_ALL') ? getString('TWEET_ALL') : getString('TWEET')
+-}
+-
+-function storeConfigChanges(changes) {
+-  window.postMessage({type: 'cpftConfigChange', changes})
+-}
+ //#endregion
+ 
+ //#region Global observers
+@@ -1111,27 +1098,8 @@
+ /**
+  * @param {HTMLElement} $popup
+  */
+-async function observeDesktopComposeTweetModal($popup) {
++function observeDesktopComposeTweetModal($popup) {
+   $popup.classList.add('ComposeTweetModal')
+-  return
+-
+-  let modalCancelled = registerModalSetup('Compose Tweet modal setup')
+-  let $firstEditorRoot = await getElement('.DraftEditor-root', {
+-    context: $popup,
+-    name: 'Compose Tweet first editor root',
+-    stopIf: modalCancelled,
+-  })
+-  if (!$firstEditorRoot || modalCancelled()) return
+-
+-  let $tweetButtonText = $popup.querySelector('button[data-testid="tweetButton"] span > span')
+-  if ($tweetButtonText) {
+-    setTweetButtonText($tweetButtonText)
+-  }
+-
+-  let $container = $firstEditorRoot.closest('div:not([class])')?.parentElement
+-  if (!$container) {
+-    return
+-  }
+ }
+ 
+ /**
+@@ -1234,7 +1202,7 @@
+    * @param {HTMLElement} $timeline
+    */
+   function observeModalTimeline($timeline) {
+-    // If the inital timeline doesn't have a style attribute it's a placeholder
++    // The initial timeline is a placeholder until X gives it a style attribute.
+     if ($timeline.hasAttribute('style')) {
+       observeModalTimelineItems($timeline)
+     }
+@@ -1373,9 +1341,10 @@
+ 
+ async function observeReRenderBoundary() {
+   let $rerenderBoundary = await getElement('#react-root > div > div')
++  if (!$rerenderBoundary) return
+   observeElement($rerenderBoundary, () => {
++    patchHistory()
+     observePopups()
+-    observeSideNavItems()
+     if (observingPageChanges) {
+       updateThemeColor()
+       if (currentPagePath) processCurrentPage()
+@@ -1388,6 +1357,7 @@
+ 
+ async function observeTitle() {
+   let $title = await getElement('title', {name: '<title>'})
++  if (!$title) return
+   observeElement($title, () => {
+     let title = $title.textContent
+     if (title.match(/^Intervention for (X|Twitter)$/)) {
+@@ -1432,6 +1402,7 @@
+       name: 'theme <meta>',
+       context: document.head || document.documentElement,
+     })
++    if (!$themeMeta) return
+     observeElement($themeMeta, () => {
+       updateContent()
+     }, {
+@@ -1457,7 +1428,9 @@
+ 
+ //#region Page observers
+ async function observeSidebar() {
+-  let $primaryColumn = await getElement(Selectors.PRIMARY_COLUMN, {name: 'primary column'})
++  const {signal} = pageSetup
++  let $primaryColumn = await getElement(Selectors.PRIMARY_COLUMN, {name: 'primary column', signal})
++  if (!$primaryColumn?.parentElement || signal.aborted) return
+   let $sidebarContainer = $primaryColumn.parentElement
+   observeElement($sidebarContainer, async () => {
+     let $sidebar = /** @type {HTMLElement} */ ($sidebarContainer.querySelector(Selectors.SIDEBAR))
+@@ -1468,8 +1441,10 @@
+     }
+     let $sidebarContents = await getElement('div[data-testid="sidebarColumn"] > div > div > div > div > div', {
+       name: 'sidebar contents',
+-      context: $sidebarContainer,
++      context: $sidebar,
++      signal,
+     })
++    if (!$sidebarContents || signal.aborted || !$sidebarContents.isConnected) return
+     $sidebarContents.classList.add('SidebarContents')
+ 
+     // Process blue checks in the sidebar search dropdown
+@@ -1483,40 +1458,27 @@
+   })
+ }
+ 
+-function observeSideNavItems() {
+-  observeSideNavTweetButton()
+-}
+-
+-const observeSideNavTweetButton = (() => {
+-  /** @type {MutationObserver} */
+-  let observer
+-
+-  return async function observeSideNavTweetButton() {
+-    if (observer) {
+-      observer.disconnect()
+-      observer = null
+-    }
+-
+-    return;
+-
+-    // This element is updated when text is added or removed on resize
+-    let $buttonTextContainer = await getElement('a[data-testid="SideNav_NewTweet_Button"] span', {
+-      name: 'sidenav tweet button text container',
+-    })
+-  };
+-})()
+-
+ async function observeSearchForm() {
+-  let $searchForm = await getElement('form[role="search"]', {
++  const {signal} = pageSetup
++  const region = isOnExplorePage() || mobile ? 'main' : Selectors.SIDEBAR
++  const formSelector = 'form[role="search"]:has(input[data-testid="SearchBox_Search_Input"])'
++  const initialForm = await getElement(`${region} ${formSelector}`, {
+     name: 'search form',
+-    stopIf: pageIsNot(currentPage),
+-    // The sidebar on Profile pages can be really slow
++    signal,
+     timeout: 2000,
+   })
+-  if (!$searchForm) return
+-  let $results =  /** @type {HTMLElement} */ ($searchForm.lastElementChild)
+-  observeElement($results, () => {
+-    processBlueChecks($results)
++  if (!initialForm || signal.aborted) return
++  const container = initialForm.closest(region)
++  if (!container?.isConnected) return
++  let form = initialForm
++  observeElement(container, mutations => {
++    if (!form || !container.contains(form)) form = container.querySelector(formSelector)
++    if (!form || (mutations.length && !mutations.some(mutation =>
++      form.contains(mutation.target) || Array.from(mutation.addedNodes).some(node => node.contains(form))
++    ))) return
++    for (const dropdown of form.querySelectorAll('[id^="typeaheadDropdown"]')) {
++      processBlueChecks(dropdown)
++    }
+   }, {
+     leading: true,
+     name: 'search results',
+@@ -1532,6 +1494,7 @@
+  * @param {import("./types").TimelineOptions?} options
+  */
+ async function observeTimeline(page, options = {}) {
++  const {signal} = pageSetup
+   let {
+     isTabbed = false,
+     onTabChanged = null,
+@@ -1543,21 +1506,37 @@
+   let $timeline = await getElement(timelineSelector, {
+     name: 'initial timeline',
+     stopIf: pageIsNot(page),
++    signal,
+   })
+ 
+-  if ($timeline == null) return
++  if ($timeline == null || signal.aborted) return
++  let activeTimeline = $timeline
+ 
+-  /**
+-   * @param {HTMLElement} $timeline
+-   */
+-  function observeTimelineItems($timeline) {
+-    observeElement($timeline, () => {
+-      onTimelineChange($timeline, page, options)
++  /** @param {HTMLElement} $timeline */
++  function watchItems($timeline) {
++    activeTimeline = $timeline
++    let frame = null
++    observeElement($timeline, mutations => {
++      if (!mutations.length) {
++        onTimelineChange($timeline, page, options)
++      } else if (frame === null) {
++        frame = requestAnimationFrame(() => {
++          frame = null
++          if (!signal.aborted && $timeline.isConnected) onTimelineChange($timeline, page, options)
++        })
++      }
+     }, {
+       leading: true,
+       name: 'timeline',
+       observers: pageObservers,
++      onDisconnect() {
++        if (frame !== null) cancelAnimationFrame(frame)
++      },
+     })
++  }
++
++  function observeTimelineItems($timeline) {
++    watchItems($timeline)
+     onTimelineAppeared?.()
+     if (isTabbed) {
+       // When a tab which has been viewed before is revisited, the timeline is
+@@ -1565,16 +1544,9 @@
+       observeElement($timeline.parentElement, (mutations) => {
+         for (let mutation of mutations) {
+           for (let $addedNode of mutation.addedNodes) {
+-            if (!($addedNode instanceof HTMLElement)) continue
+-            let $newTimeline = $addedNode
++            if (!($addedNode instanceof HTMLElement) || !$addedNode.matches(timelineSelector)) continue
+             onTabChanged?.()
+-            observeElement($newTimeline, () => {
+-              onTimelineChange($newTimeline, page, options)
+-            }, {
+-              leading: true,
+-              name: 'timeline',
+-              observers: pageObservers,
+-            })
++            watchItems($addedNode)
+           }
+         }
+       }, {
+@@ -1584,7 +1556,7 @@
+     }
+   }
+ 
+-  // If the inital timeline doesn't have a style attribute it's a placeholder
++  // The initial timeline is a placeholder until X gives it a style attribute.
+   if ($timeline.hasAttribute('style')) {
+     observeTimelineItems($timeline)
+   }
+@@ -1593,7 +1565,7 @@
+     observeElement($timeline.parentElement, (mutations, observer) => {
+       for (let mutation of mutations) {
+         for (let $addedNode of mutation.addedNodes) {
+-          if (!($addedNode instanceof HTMLElement)) continue
++          if (!($addedNode instanceof HTMLElement) || !$addedNode.matches(timelineSelector)) continue
+           observer.disconnect()
+           if (Date.now() > startTime) {
+             log(`timeline appeared after ${Date.now() - startTime}ms`, $addedNode)
+@@ -1622,9 +1594,11 @@
+         let $newTimeline = await getElement(timelineSelector, {
+           name: 'new timeline',
+           stopIf: pageIsNot(page),
++          signal,
++          predicate: candidate => candidate !== activeTimeline && candidate.hasAttribute('style'),
+         })
+         waitingForNewTimeline = false
+-        if (!$newTimeline) return
++        if (!$newTimeline || signal.aborted) return
+ 
+         onTabChanged?.()
+         observeTimelineItems($newTimeline)
+@@ -1640,12 +1614,14 @@
+  * @param {string} page
+  */
+ async function observeIndividualTweetTimeline(page) {
++  const {signal} = pageSetup
+   let $timeline = await getElement(Selectors.TIMELINE, {
+     name: 'initial individual tweet timeline',
+     stopIf: pageIsNot(page),
++    signal,
+   })
+ 
+-  if ($timeline == null) return
++  if ($timeline == null || signal.aborted) return
+ 
+   /**
+    * @param {HTMLElement} $timeline
+@@ -1661,7 +1637,7 @@
+     })
+   }
+ 
+-  // If the inital timeline doesn't have a style attribute it's a placeholder
++  // The initial timeline is a placeholder until X gives it a style attribute.
+   if ($timeline.hasAttribute('style')) {
+     observeTimelineItems($timeline)
+   }
+@@ -1689,9 +1665,13 @@
+ //#region Tweak functions
+ async function addAccountLocationToFocusedTweet($permalinkBar, screenName) {
+   if ($permalinkBar.hasAttribute('cpft-account-location-added')) return
++  const href = $permalinkBar.querySelector('a:has(> time)')?.getAttribute('href')
++  const signal = pageSetup.signal
+   if (!screenName) return
+   let accountLocation = await getAccountLocation(screenName)
+-  if (!accountLocation || !accountLocation.account_based_in) return
++  if (!accountLocation?.account_based_in || signal.aborted || !$permalinkBar.isConnected ||
++      $permalinkBar.hasAttribute('cpft-account-location-added') ||
++      $permalinkBar.querySelector('a:has(> time)')?.getAttribute('href') !== href) return
+   let $separator = document.createElement('span')
+   $separator.className = 'AccountLocation cpft_separator cpft_text'
+   $separator.setAttribute('aria-hidden', 'true')
+@@ -1711,7 +1691,7 @@
+  */
+ async function addToggleListRetweetsMenuItem($switchMenuItem) {
+   // Wait for the menu to render properly on desktop
+-  if (desktop) {
++  if (desktop && !$switchMenuItem.querySelector("span")) {
+     $switchMenuItem = await getElement(':scope > div > div > div > [role="menuitem"]', {
+       context: $switchMenuItem.parentElement,
+       name: 'rendered switch menu item',
+@@ -1720,17 +1700,21 @@
+     if (!$switchMenuItem) return
+   }
+ 
++  if (!$switchMenuItem.isConnected || !$switchMenuItem.querySelector('span') ||
++      !$switchMenuItem.querySelector('svg') ||
++      $switchMenuItem.parentElement?.querySelector('[data-truiter-list-retweets]')) return
+   let $toggleRetweets = /** @type {HTMLElement} */ ($switchMenuItem.cloneNode(true))
+   $toggleRetweets.classList.add('cpft_menu_item')
++  $toggleRetweets.setAttribute('data-truiter-list-retweets', '')
+   $toggleRetweets.querySelector('span').textContent = getString(`TURN_${config.listRetweets == 'ignore' ? 'OFF' : 'ON'}_RETWEETS`)
+-  $toggleRetweets.querySelector('svg').innerHTML = config.listRetweets == 'ignore' ? Svgs.RETWEETS_OFF : Svgs.RETWEET
++  const icon = config.listRetweets == 'ignore' ? Svgs.RETWEETS_OFF : Svgs.RETWEET
++  const parsedIcon = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${icon}</svg>`, 'image/svg+xml')
++  $toggleRetweets.querySelector('svg').replaceChildren(...parsedIcon.documentElement.children)
+   // Remove subtitle if the cloned menu item has one
+   $toggleRetweets.querySelector('div[dir] + div[dir]')?.remove()
+   $toggleRetweets.addEventListener('click', (e) => {
+     e.preventDefault()
+-    config.listRetweets = config.listRetweets == 'ignore' ? 'hide' : 'ignore'
+-    storeConfigChanges({listRetweets: config.listRetweets})
+-    processCurrentPage()
++    if (!e.isTrusted) return
+     // Dismiss the menu
+     let $menuLayer = /** @type {HTMLElement} */ ($switchMenuItem.closest('[role="group"]')?.firstElementChild?.firstElementChild)
+     $menuLayer?.click()
+@@ -1792,8 +1776,8 @@
+   if (!props.history) return;
+   if (!props.history.push) return;
+   if (props.history.push.patched) return
+-  History_push = props.history.push
+-  History_replace = props.history.replace
++  History_push = props.history.push.bind(props.history)
++  History_replace = props.history.replace?.bind(props.history)
+   props.history.push = function (...args) {
+     if (args[0] != null) {
+       if (typeof args[0] == 'object' && typeof args[0].pathname == 'string') {
+@@ -1807,22 +1791,6 @@
+   props.history.push.patched = true
+ }
+ 
+-function interceptMediaButton() {
+-  document.addEventListener('click', (e) => {
+-    return
+-    if (!(e.target instanceof Element)) return
+-
+-    let $button = e.target.closest('button')
+-    if (!$button) return
+-
+-    let $fileInput = $button.previousElementSibling
+-    if (!($fileInput instanceof HTMLInputElement) ||
+-        $fileInput.dataset.testid != 'fileInput' ||
+-        $fileInput.type != 'file') {
+-      return
+-    }
+-  }, true)
+-}
+ //#endregion
+ 
+ //#region CSS
+@@ -2260,14 +2228,6 @@
+   }
+ }
+ 
+-const configureCustomCss = (() => {
+-  let $style
+-
+-  return function configureCustomCss() {
+-    $style?.remove()
+-  };
+-})()
+-
+ /**
+  * CSS which depends on anything we need to get from the page.
+  */
+@@ -2539,6 +2499,7 @@
+         name: 'Rendered Following Sort by dropdown',
+         context: $popup,
+       })
++      if (!$dropdown) return
+       let $menuItems =  /** @type {NodeListOf<HTMLElement>} */ ($dropdown.querySelectorAll('div[role="menuitem"]'))
+       let $selectedSvg = $popup.querySelector('div[role="menuitem"] svg')
+       for (let [index, $menuItem] of $menuItems.entries()) {
+@@ -2555,32 +2516,6 @@
+     return result
+   }
+ 
+-  if (isOnIndividualTweetPage() &&
+-      false &&
+-      !userSortedReplies &&
+-      $popup.innerHTML.includes(`>${getString('SORT_REPLIES')}<`)) {
+-    void (async () => {
+-      // The Sort replies menu is hydrated asynchronously
+-      let $dropdown = await getElement('[role="menu"] [data-testid="Dropdown"]', {
+-        name: 'Rendered Sort replies dropdown',
+-        context: $popup,
+-      })
+-      let $menuItems =  /** @type {NodeListOf<HTMLElement>} */ ($dropdown.querySelectorAll('div[role="menuitem"]'))
+-      let $selectedSvg = $popup.querySelector('div[role="menuitem"] svg')
+-      for (let [index, $menuItem] of $menuItems.entries()) {
+-        let shouldBeSelected = index == {recent: 1, liked: 2}['relevant']
+-        if (shouldBeSelected) {
+-          $menuItem.lastElementChild.append($selectedSvg)
+-        }
+-        $menuItem.addEventListener('click', () => {
+-          userSortedReplies = true
+-        })
+-      }
+-    })()
+-    result.tookAction = true
+-    return result
+-  }
+-
+   if (desktop && !isDesktopComposeTweetModalOpen &&
+       location.pathname.startsWith(PagePaths.COMPOSE_TWEET)) {
+     isDesktopComposeTweetModalOpen = true
+@@ -2611,33 +2546,23 @@
+ 
+   if (isOnListPage()) {
+     let $switchSvg = $popup.querySelector(`svg path[d="M3 2h18.61l-3.5 7 3.5 7H5v6H3V2zm2 12h13.38l-2.5-5 2.5-5H5v10z"]`)
+-    if ($switchSvg) {
+-      addToggleListRetweetsMenuItem($popup.querySelector(`[role="menuitem"]`))
++    const switchItem = $switchSvg?.closest('[role="menuitem"]')
++    if (switchItem) {
++      addToggleListRetweetsMenuItem(switchItem)
+       return {tookAction: true}
+     }
+   }
+ 
+-  if (blockMenuItemSeen && blockMenuItemClicked && $popup.querySelector('[data-testid="confirmationSheetConfirm"]')) {
+-    /** @type {HTMLElement} */ ($popup.querySelector('[data-testid="confirmationSheetConfirm"]')).click()
+-    blockMenuItemSeen = false
+-    blockMenuItemClicked = false
+-    result.tookAction = true
+-  }
+-  else if ($popup.querySelector(Selectors.BLOCK_MENU_ITEM)) {
+-    blockMenuItemSeen = true
+-    blockMenuItemClicked = false
+-    document.addEventListener('click', (e) => {
+-      if (e.target instanceof Element && e.target.closest(Selectors.BLOCK_MENU_ITEM)) {
+-        blockMenuItemClicked = true
+-      }
+-    }, {capture: true, once: true})
+-    // Create a nested observer for mobile, as it reuses the menu popup to
+-    // display the block dialog.
+-    result.tookAction = !mobile
+-  }
+-  else {
+-    blockMenuItemSeen = false
+-    blockMenuItemClicked = false
++  const confirm = $popup.querySelector('[data-testid="confirmationSheetConfirm"]')
++  if (confirm && blockIntent) {
++    const {account, path} = blockIntent
++    clearBlockIntent()
++    const dialog = confirm.closest('[role="dialog"], [role="alertdialog"]')
++    const heading = dialog?.querySelector('[data-testid="confirmationSheetTitle"], [role="heading"], h1, h2')
++    if (path === location.pathname && blockAccount(heading?.textContent) === account) {
++      confirm.click()
++      result.tookAction = true
++    }
+   }
+ 
+   if (mobile) {
+@@ -2685,12 +2610,16 @@
+           let screenName = $followingLink.pathname.split('/')[1]
+           if (!screenName) return
+           getAccountLocation(screenName).then((accountLocation) => {
+-            if (!accountLocation || !accountLocation.account_based_in) return
+-            let $insertionPoint = $followingLink.parentElement.parentElement.parentElement
+-            let fontSizeNum = parseInt(fontSize)
+-            $insertionPoint?.insertAdjacentHTML('afterend', `<div class="cpft_text" style="margin-top: ${fontSizeNum - 4}px; line-height: ${fontSizeNum + 1}px; font-size: ${fontSizeNum - 1}px;">
+-  ${addQuestionMark(getFn('ACCOUNT_BASED_IN_FN')({country: accountLocation.account_based_in}), !accountLocation.location_accurate)}
+-            </div>`)
++            if (!accountLocation?.account_based_in || !$hoverCard.isConnected ||
++                $popup.querySelector('[href$="/following"]') !== $followingLink) return
++            const $insertionPoint = $followingLink.parentElement?.parentElement?.parentElement
++            if (!$insertionPoint || $insertionPoint.nextElementSibling?.classList.contains('cpft_account_location')) return
++            const label = document.createElement('div')
++            label.className = 'cpft_text cpft_account_location'
++            const fontSizeNum = parseInt(fontSize) || 15
++            label.style.cssText = `margin-top: ${fontSizeNum - 4}px; line-height: ${fontSizeNum + 1}px; font-size: ${fontSizeNum - 1}px;`
++            label.textContent = addQuestionMark(getFn('ACCOUNT_BASED_IN_FN')({country: accountLocation.account_based_in}), !accountLocation.location_accurate)
++            $insertionPoint.after(label)
+           })
+         }
+       })
+@@ -2831,7 +2760,6 @@
+  * @param {import("./types").TimelineOptions?} options
+  */
+ function onTimelineChange($timeline, page, options = {}) {
+-  let startTime = Date.now()
+   let {
+     checkSocialContext = false,
+     classifyTweets = true,
+@@ -2851,9 +2779,6 @@
+ 
+   if (isUserTimeline || !classifyTweets) return
+ 
+-  let itemTypes = {}
+-  let hiddenItemCount = 0
+-  let hiddenItemTypes = {}
+ 
+   /** @type {?boolean} */
+   let hidPreviousItem = null
+@@ -2894,9 +2819,6 @@
+ 
+           blueCheck($svg)
+ 
+-          // Don't count a tweet as blue if the check is in a quoted tweet
+-          let userProfileLink = $svg.closest('a[role="link"]:not([href^="/i/status"])')
+-          if (!userProfileLink) continue
+         }
+       }
+ 
+@@ -2958,17 +2880,6 @@
+       itemType = 'SUBSEQUENT_ITEM'
+     }
+ 
+-    if (itemType != null) {
+-      itemTypes[itemType] ||= 0
+-      itemTypes[itemType]++
+-    }
+-
+-    if (hideItem) {
+-      hiddenItemCount++
+-      hiddenItemTypes[itemType] ||= 0
+-      hiddenItemTypes[itemType]++
+-    }
+-
+     if (hideItem != null && $item.firstElementChild) {
+       let hidden = $item.firstElementChild.classList.contains('HiddenTweet')
+       if (hidden != hideItem) {
+@@ -2989,13 +2900,8 @@
+  * @param {import("./types").IndividualTweetTimelineOptions} options
+  */
+ function onIndividualTweetTimelineChange($timeline, options) {
+-  let startTime = Date.now()
+ 
+   let {seen} = options
+-  let itemTypes = {}
+-  let hiddenItemCount = 0
+-  let hiddenItemTypes = {}
+-  let processedCount = 0
+ 
+   /** @type {?boolean} */
+   let hidPreviousItem
+@@ -3025,8 +2931,6 @@
+       // The focused Tweet renders before any Tweets it was a reply to
+       if (details.itemType == 'FOCUSED_TWEET') {
+         changes = []
+-        hiddenItemCount = 0
+-        hiddenItemTypes = {}
+       }
+       // The Discover More heading renders after Discover more Tweets(?)
+       else if (details.itemType == 'DISCOVER_MORE_HEADING') {
+@@ -3185,22 +3089,9 @@
+       itemType = 'SUBSEQUENT_ITEM'
+     }
+ 
+-    if (itemType != null) {
+-      itemTypes[itemType] ||= 0
+-      itemTypes[itemType]++
+-    }
+-
+-    if (hideItem) {
+-      hiddenItemCount++
+-      hiddenItemTypes[itemType] ||= 0
+-      hiddenItemTypes[itemType]++
+-    }
+-
+     if (isFocusedTweet) {
+       // Tweets prior to the focused tweet should never be hidden
+       changes = []
+-      hiddenItemCount = 0
+-      hiddenItemTypes = {}
+     }
+     else if (hideItem != null && $item.firstElementChild) {
+       let hidden = $item.firstElementChild.classList.contains('HiddenTweet')
+@@ -3211,7 +3102,6 @@
+ 
+     hidPreviousItem = hideItem
+     seen.set($item, {itemType, hidden: hideItem})
+-    processedCount++
+   }
+ 
+   for (let change of changes) {
+@@ -3369,6 +3259,9 @@
+ function processCurrentPage(route = getCurrentRoute()) {
+   // Startup can re-render before the initial page title has been handled
+   if (!lastUrlPath) return
++  pageSetup.abort()
++  pageSetup = new AbortController()
++  if (blockIntent?.path !== location.pathname) clearBlockIntent()
+   disconnectObservers(pageObservers, 'page')
+   currentPagePath = route.pagePath
+ 
+@@ -3507,10 +3400,17 @@
+     let [site, ...rest] = $link.getAttribute('aria-label').split(' ')
+     let headline = rest.join(' ')
+     $link.lastElementChild?.classList.add('cpft_overlay_headline')
+-    $link.insertAdjacentHTML('beforeend', `<div class="cpft_link_headline ${fontFamilyRule?.selectorText?.replace('.', '') || 'cpft_font_family'}" hidden>
+-      <div style="color: var(--cpft-text-secondary); margin-bottom: 2px;">${site}</div>
+-      <div style="color: var(--cpft-text-primary)">${headline}</div>
+-    </div>`)
++    const headlineBox = document.createElement('div')
++    headlineBox.className = `cpft_link_headline ${fontFamilyRule?.selectorText?.replace('.', '') || 'cpft_font_family'}`
++    headlineBox.hidden = true
++    const siteLabel = document.createElement('div')
++    siteLabel.style.cssText = 'color: var(--cpft-text-secondary); margin-bottom: 2px;'
++    siteLabel.textContent = site
++    const headlineLabel = document.createElement('div')
++    headlineLabel.style.color = 'var(--cpft-text-primary)'
++    headlineLabel.textContent = headline
++    headlineBox.append(siteLabel, headlineLabel)
++    $link.append(headlineBox)
+     $link.dataset.headlineRestored = 'true'
+   }
+ }
+@@ -3539,50 +3439,53 @@
+     return
+   }
+ 
+-  let tweetLink = tweetPath.match(URL_TWEET_BASE_RE)?.[0]
+-  $actionBar.insertAdjacentHTML('beforebegin', `
+-    <div id="cpftInteractionLinks" hidden>
+-      <div class="${fontFamilyRule?.selectorText?.replace('.', '') || 'cpft_font_family'}" style="padding: 16px 4px; border-top: 1px solid var(--cpft-border); display: flex; gap: 20px;">
+-        ${tweetInfo.quote_count > 0 ? `<a id="cpftQuoteTweetsLink" class="quoteTweets" href="${tweetLink}/quotes" dir="auto" role="link">
+-          <span id="cpftQuoteTweetCount">
+-            ${Intl.NumberFormat(lang, {notation: tweetInfo.quote_count < 10000 ? 'standard' : 'compact', compactDisplay: 'short'}).format(tweetInfo.quote_count)}
+-          </span>
+-          <span>${getString(tweetInfo.quote_count == 1 ? ('QUOTE') : ('QUOTES'))}</span>
+-        </a>` : ''}
+-        ${tweetInfo.retweet_count > 0 ? `<a id="cpftRetweetsLink" data-tab="2" href="${tweetLink}/retweets" dir="auto" role="link">
+-          <span id="cpftRetweetCount">
+-            ${Intl.NumberFormat(lang, {notation: tweetInfo.retweet_count < 10000 ? 'standard' : 'compact', compactDisplay: 'short'}).format(tweetInfo.retweet_count)}
+-          </span>
+-          <span>${getString('REPOSTS')}</span>
+-        </a>` : ''}
+-        ${isOwnTweet && tweetInfo.favorite_count > 0 ? `<a id="cpftLikesLink" data-tab="3" href="${tweetLink}/likes" dir="auto" role="link">
+-          <span id="cpftLikeCount">
+-            ${Intl.NumberFormat(lang, {notation: tweetInfo.favorite_count < 10000 ? 'standard' : 'compact', compactDisplay: 'short'}).format(tweetInfo.favorite_count)}
+-          </span>
+-          <span>${getString('LIKES')}</span>
+-        </a>` : ''}
+-      </div>
+-    </div>
+-  `)
+-
+-  let $links = /** @type {NodeListOf<HTMLAnchorElement>} */ ($focusedTweet.querySelectorAll('#cpftInteractionLinks a'))
+-  for (let $link of $links) {
+-    $link.addEventListener('click', (e) => {
+-      e.preventDefault()
+-      History_push?.({
+-        pathname: $link.pathname,
+-        hash: '',
+-        query: {},
+-        search: '',
+-      })
++  const tweetLink = tweetPath.match(URL_TWEET_BASE_RE)?.[0]
++  if (!tweetLink) return
++  const wrapper = document.createElement('div')
++  wrapper.id = 'cpftInteractionLinks'
++  wrapper.hidden = true
++  const row = document.createElement('div')
++  row.className = fontFamilyRule?.selectorText?.replace('.', '') || 'cpft_font_family'
++  row.style.cssText = 'padding: 16px 4px; border-top: 1px solid var(--cpft-border); display: flex; gap: 20px;'
++  const interactions = [
++    ['QuoteTweets', 'QuoteTweet', 'quotes', tweetInfo.quote_count, tweetInfo.quote_count == 1 ? 'QUOTE' : 'QUOTES'],
++    ['Retweets', 'Retweet', 'retweets', tweetInfo.retweet_count, 'REPOSTS'],
++    ['Likes', 'Like', 'likes', isOwnTweet ? tweetInfo.favorite_count : 0, 'LIKES'],
++  ]
++  for (const [id, countId, path, count, label] of interactions) {
++    if (!(count > 0)) continue
++    const link = document.createElement('a')
++    link.id = `cpft${id}Link`
++    link.href = `${tweetLink}/${path}`
++    link.dir = 'auto'
++    link.setAttribute('role', 'link')
++    if (path === 'quotes') link.className = 'quoteTweets'
++    if (path === 'retweets') link.dataset.tab = '2'
++    if (path === 'likes') link.dataset.tab = '3'
++    const value = document.createElement('span')
++    value.id = `cpft${countId}Count`
++    value.textContent = Intl.NumberFormat(lang, {
++      notation: count < 10000 ? 'standard' : 'compact', compactDisplay: 'short',
++    }).format(count)
++    const name = document.createElement('span')
++    name.textContent = getString(label)
++    link.append(value, ' ', name)
++    link.addEventListener('click', event => {
++      if (!History_push || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
++      try {
++        History_push({pathname: link.pathname, hash: '', query: {}, search: ''})
++        event.preventDefault()
++      } catch {
++        // Preserve native navigation if X changed the router contract.
++      }
+     })
++    row.append(link)
+   }
++  wrapper.append(row)
++  $actionBar.before(wrapper)
+ }
+ 
+-/**
+- * Sets the page name in <title>, retaining any current notification count.
+- * @param {string} page
+- */
++/** Sets the page name while retaining the notification count. */
+ function setTitle(page) {
+   let name = 'X'
+   let notificationCount = (hiddenNotificationCount || currentNotificationCount)
+@@ -3777,8 +3680,7 @@
+         log(`<html> fontSize has changed to ${fontSize}`)
+         configureDynamicCss()
+         observePopups()
+-        observeSideNavItems()
+-      }
++        }
+     }, {
+       name: '<html> style attribute for font size changes',
+       observers: pageObservers,
+@@ -3839,8 +3741,6 @@
+   }
+ 
+   if ($underActionBar) {
+-    let $sortRepliesButton = $underActionBar.querySelector('button[aria-haspopup="menu"]')
+-
+     let $viewActivity = $underActionBar.querySelector('a[href$="/quotes"]')
+     getClosestChild($viewActivity, $underActionBar)?.classList.add('ViewActivity')
+   }
+@@ -3892,7 +3792,6 @@
+ }
+ 
+ async function tweakIndividualTweetPage() {
+-  userSortedReplies = false
+   observeIndividualTweetTimeline(currentPage)
+ }
+ 
+@@ -3918,7 +3817,7 @@
+     let $timelineItems = $timelineItem.parentElement.children
+     let showMoreIndex = Array.prototype.indexOf.call($timelineItems, $timelineItem)
+     for (let i = 1; i <= showMoreIndex + 2; i++) {
+-      $timelineItems[i].classList.add('SuggestedContent')
++      $timelineItems[i]?.classList.add('SuggestedContent')
+     }
+   }
+ }
+@@ -4298,8 +4197,6 @@
+ }
+ 
+ function tweakSearchPage() {
+-  let $searchTabs = document.querySelector(`${mobile ? Selectors.MOBILE_TIMELINE_HEADER : Selectors.PRIMARY_COLUMN} nav`)
+-
+   observeTimeline(currentPage, {
+     hideHeadings: true,
+     isTabbed: true,
+@@ -4359,6 +4256,7 @@
+   observeThemeMeta()
+ 
+   let $appWrapper = await getElement('#layers + div', {name: 'app wrapper'})
++  if (!$appWrapper) return
+ 
+   $html = document.querySelector('html')
+   $body = document.body
+@@ -4387,7 +4285,6 @@
+       observeBodyBackgroundColor()
+       observeReRenderBoundary()
+       patchHistory()
+-      interceptMediaButton()
+       if (desktop) {
+         fontSize = $html.style.fontSize
+       }
+@@ -4398,9 +4295,7 @@
+       configureDynamicCss()
+       configureFeatureFlags()
+       configureThemeCss()
+-      configureCustomCss()
+       observePopups()
+-      observeSideNavItems()
+ 
+       // Start taking action on page changes
+       observingPageChanges = true
+@@ -4445,25 +4340,28 @@
+   configureFont()
+   configureDynamicCss()
+   configureThemeCss()
+-  configureCustomCss()
+   observePopups()
+-  observeSideNavItems()
+   if (!configureSeparatedTweetsTimelineTitle()) {
+     processCurrentPage()
+   }
+ }
+ 
+-// Stored config (only listRetweets, which the List menu toggles) is injected
+-// into a <script> element by content.js.
+-let $settings = /** @type {HTMLScriptElement} */ (document.querySelector('script#cpftSettings'))
+-if ($settings) {
+-  try {
+-    Object.assign(config, JSON.parse($settings.innerText))
+-  } catch(e) {
+-    error('error parsing initial settings', e)
++// Read the current snapshot from the isolated content script.
++async function watchListRetweets() {
++  const settings = await getElement('script#cpftSettings')
++  if (!settings) return
++  function read() {
++    let value
++    try { value = JSON.parse(settings.textContent)?.listRetweets } catch { return }
++    if ((value !== 'ignore' && value !== 'hide') || config.listRetweets === value) return
++    config.listRetweets = value
++    if (observingPageChanges && (isOnListPage() || isOnHomeTimelinePage())) processCurrentPage()
+   }
++  new MutationObserver(read).observe(settings, {childList: true, characterData: true, subtree: true})
++  read()
+ }
+ 
++watchListRetweets()
+ main()
+ //#endregion
+ 
