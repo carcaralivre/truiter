@@ -11,7 +11,7 @@ trap 'exit 1' HUP INT TERM
 
 mkdir -p "$stage/icons"
 cp manifest.json script.js content.js nav.js styles.css LICENSE NOTICE README.md "$stage/"
-cp icons/truiter.svg "$stage/icons/"
+cp icons/truiter.png "$stage/icons/"
 case "$command" in
   sources)
     mkdir -p "$stage/tools" "$stage/tests"
