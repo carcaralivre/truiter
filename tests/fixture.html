@@ -1,97 +1,149 @@
-<!doctype html><html lang="en"><title>Home / X</title><script>addEventListener("error", event => document.documentElement.dataset.truiterError = event.message + " " + event.lineno); addEventListener("unhandledrejection", event => document.documentElement.dataset.truiterError = event.reason?.stack ?? String(event.reason));</script><style>
-html { font-size: 15px; } nav { display: flex; flex-direction: column; align-items: flex-start; width: max-content; }
-nav a { display: flex; padding: 12px; text-decoration: none; }
-nav a > div { display: flex; align-items: center; }
+<!doctype html><html lang="en" data-theme="dark"><head><title>Home / X</title><meta name="viewport" content="width=device-width"><script>
+addEventListener("error", event => { if (event.message) document.documentElement.dataset.truiterError = event.message + " " + event.lineno; });
+addEventListener("unhandledrejection", event => document.documentElement.dataset.truiterError = event.reason?.stack ?? String(event.reason));
+</script><script async src="https://abs.twimg.com/x-web/x-web/entry-client-fixture.js"></script><style>
+:root { --x-border-divider: rgb(47, 51, 54); --x-btn-ghost-hover: rgb(30, 30, 30); }
+body { margin: 0; }
+[data-app-frame] { display: grid; grid-template-columns: max-content 1fr; }
+nav { display: flex; flex-direction: column; align-items: flex-start; width: max-content; }
+nav a, nav button { display: flex; padding: 12px; }
 nav svg { display: block; width: 26px; height: 26px; }
-nav span { margin: 0 20px; }
-nav .compact { padding-inline: 22px; }
-form { position: relative; }
-[id^="typeaheadDropdown"] { min-height: 20px; border: 1px solid; }
-</style>
-<div id="react-root"><div><div id="layers"><div></div></div><div style="display:flex"><header role="banner"><nav>
-<a data-testid="AppTabBar_Home_Link" aria-label="Home" href="/home"><div><svg><path d="M0 0h24v24z"/></svg></div></a>
-<a data-testid="AppTabBar_Profile_Link" aria-label="Profile" href="/tester"><div><svg><path d="M0 0h24v24z"/></svg></div></a>
-<button data-testid="AppTabBar_More_Menu">More</button></nav></header>
-<main role="main"><div><div data-testid="primaryColumn"></div><div data-testid="sidebarColumn"></div></div></main></div></div></div>
+.content { display: grid; grid-template-columns: 600px 350px; }
+main { max-width: 600px; }
+[hidden] { display: none !important; }
+</style></head><body>
+<svg aria-hidden="true" width="0" height="0"><symbol id="icon-verified-premium-color"><path d="M0 0h1v1z"/></symbol></svg>
+<div data-app-frame>
+  <div data-app-frame-nav></div>
+  <div class="content"><main></main><aside><div><div><section>What's happening</section></div></div></aside></div>
+</div>
+<div data-slot="xds-dock">
+  <div data-slot="xds-dock-window" id="grok-dock"><button data-slot="xds-dock-launcher"><svg data-icon="icon-logo-grok"></svg></button></div>
+  <div data-slot="xds-dock-window" id="chat-dock"><button data-slot="xds-dock-launcher"><svg data-icon="icon-chat"></svg></button></div>
+</div>
 <script>
-const root = document.querySelector('#react-root > div');
-root.__reactPropsFixture = {children: {props: {children: {props: {history: {push: navigate}}}}}};
-function layout() {
-  for (const a of document.querySelectorAll('header nav a[data-testid]')) {
-    const compact = innerWidth < 1100;
-    a.classList.toggle('compact', compact);
-    const label = a.querySelector('span');
-    if (compact) label?.remove();
-    else if (!label) {
-      const span = document.createElement('span');
-      span.textContent = a.getAttribute('aria-label');
-      a.firstElementChild.append(span);
-    }
+// A local imitation of the parts of X's new site which the extension relies on.
+const navContainer = document.querySelector('[data-app-frame-nav]');
+const main = document.querySelector('main');
+const records = new Map([
+  [btoa('Tweet:1'), {__typename: 'Tweet', rest_id: '1', counts: {quote_count: 3, retweet_count: 1500, favorite_count: 9, bookmark_count: 0}}],
+]);
+const listeners = new Set();
+const router = {
+  navigate({to}) {
+    history.pushState({}, '', to);
+    render();
+    for (const listener of listeners) listener();
+    return Promise.resolve();
+  },
+  subscribe(_event, listener) { listeners.add(listener); return () => listeners.delete(listener); },
+  options: {context: {
+    viewerId: '7', viewerScreenName: 'tester', viewerClaimEntries: [],
+    viewerClaims: {hasSubscription: () => false},
+    relayEnvironment: {getStore: () => ({getSource: () => ({get: key => records.get(key), getRecordIDs: () => [...records.keys()]})})},
+  }},
+};
+const rootFiber = {memoizedProps: null, child: {memoizedProps: {router}}};
+main.__reactFiber$fixture = {return: {stateNode: {current: rootFiber}}};
+
+function el(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return template.content.firstElementChild;
+}
+
+const LINKS = [['/home', 'Home', 'icon-home'], ['/notifications', 'Notifications', 'icon-bell'], ['/tester', 'Profile', 'icon-person']];
+function renderNav() {
+  const compact = innerWidth < 1100;
+  const icon = name => `<span aria-hidden="true"><span class="grid"><svg data-icon="${name}"><path d="M0 0h24v24z"/></svg></span>${name === 'icon-bell' ? '<span class="absolute"><span class="bg-btn-brand" aria-label="2 unread">2</span></span>' : ''}</span>`;
+  const text = label => compact ? '' : `<span class="text-headline2">${label}</span>`;
+  navContainer.replaceChildren(el(`<nav>${LINKS.map(([href, label, name]) =>
+    `<a class="group/sidebar-item" href="${href}" aria-label="${label}"${href === location.pathname ? ' aria-current="page"' : ''}><span>${icon(name)}${text(label)}</span></a>`).join('')}
+    <button id="more" data-slot="xds-menu-trigger" aria-haspopup="menu">More</button><button id="sidebar-compose-post">Post</button></nav>`));
+  for (const a of navContainer.querySelectorAll('a')) {
+    a.onclick = event => { event.preventDefault(); router.navigate({to: a.getAttribute('href')}); };
   }
 }
-function navigate(href) {
-  history.pushState({}, '', href);
-  render();
+
+function tweet(id, {author = 'someone', social = '', body = 'Tweet ' + id} = {}) {
+  const content = `<div>${body}</div><div role="group"><div data-engagement-action="like"><button aria-label="Like"></button></div><div data-engagement-action="share"><button>Share</button></div></div>`;
+  return `<div data-href="/${author}/status/${id}"><article>${social ? `<div><svg data-icon="${social}"></svg></div><article>${content}</article>` : content}</article></div>`;
+}
+const AD = tweet(20, {body: '<a href="https://t.co/x" target="_blank"><div>Ad from example.org</div></a>'});
+const SUGGESTIONS = '<div><div><h2>Who to follow</h2></div><div data-href="/other"><span class="x-avatar"></span></div><a href="/i/connect_people">Show more</a></div>';
+function timeline(id, items) {
+  return `<div id="${id}"><ul>${items.map((item, index) => `<li data-index="${index}">${item}</li>`).join('')}</ul></div>`;
+}
+
+let tab = 'for-you';
+let photos = 0;
+const pages = {
+  home: () => `<div><header data-page-header><div role="tablist">${['for-you', 'following'].map(name =>
+    `<button role="tab" data-pinned-timeline="${name}" aria-selected="${name === tab}"${name === tab ? ' data-active' : ''}>${name}</button>`).join('')}</div></header>
+    <div>${timeline(`urt:home:${tab}:1`, [tweet(10), tweet(11, {social: 'icon-repost-fill'}), AD, SUGGESTIONS])}</div></div>`,
+  list: () => `<div><header data-page-header><h1>Example</h1><button id="list-menu" data-slot="xds-menu-trigger" aria-haspopup="menu">…</button></header>
+    <div>${timeline('urt:list-tweets:123', [tweet(30), tweet(31, {social: 'icon-repost-fill'})])}</div></div>`,
+  tweet: () => `<div><header data-page-header></header>${timeline('urt:conversation:1', [
+    `<div data-navigation-stop tabindex="-1"><article><div>Focused</div><div id="time-row"><a href="/someone/status/1">1:00 PM</a><span aria-hidden="true">·</span><a href="/someone/status/1/analytics">5 Views</a></div>
+      <div><div role="group"><div data-engagement-action="like"><button aria-label="Like"></button></div></div><i></i></div></article></div>`,
+    tweet(2)])}</div>`,
+  explore: () => `<div><div><div><form role="search"><input data-slot="xds-combobox-input" placeholder="Search"><div class="popup"></div></form></div></div><div id="explore-feed">Trends</div></div>`,
+  search: () => `<div><header data-page-header><form role="search"><input data-slot="xds-combobox-input" placeholder="Search"></form></header><div></div></div>`,
+};
+function pageName() {
+  const path = location.pathname;
+  return path === '/home' ? 'home' : path.startsWith('/i/lists/') ? 'list' : path.includes('/status/') ? 'tweet' :
+    path === '/explore' ? 'explore' : path === '/search' ? 'search' : 'other';
 }
 function render() {
-  const path = location.pathname;
-  const result = path === '/search';
-  document.title = path === '/explore' ? 'Explore / X' : result ? 'firefox - Search / X' : path.endsWith('/lists/123') ? 'Example / X' : 'Home / X';
-  const region = document.querySelector(result ? '[data-testid="sidebarColumn"]' : '[data-testid="primaryColumn"]');
-  document.querySelector('form')?.remove();
-  region.innerHTML = '<form role="search"><input data-testid="SearchBox_Search_Input" placeholder="Search"><div></div></form>';
-  const input = region.querySelector('input');
-  if (result) input.value = new URLSearchParams(location.search).get('q') || '';
-  const suggestions = () => { input.removeAttribute("placeholder");
-    const dropdown = document.createElement('div');
-    dropdown.id = 'typeaheadDropdown-fixture';
-    dropdown.textContent = input.value ? 'Suggestion for ' + input.value : '';
-    input.parentElement.lastElementChild.replaceChildren(dropdown);
-  };
-  input.onfocus = suggestions;
-  input.oninput = suggestions;
-  input.onblur = () => input.parentElement.lastElementChild.replaceChildren();
-  input.form.onsubmit = event => { event.preventDefault(); navigate('/search?q=' + encodeURIComponent(input.value)); };
+  const name = pageName();
+  main.replaceChildren(el(pages[name]?.() ?? `<div><h1>${location.pathname}</h1></div>`));
+  for (const button of main.querySelectorAll('[role="tab"]')) {
+    // Like X, keep the header and its tabs, and replace only the timeline once
+    // the click has been handled.
+    button.onclick = () => queueMicrotask(() => {
+      tab = button.dataset.pinnedTimeline;
+      for (const other of main.querySelectorAll('[role="tab"]')) {
+        other.setAttribute('aria-selected', String(other === button));
+        other.toggleAttribute('data-active', other === button);
+      }
+      main.querySelector('header + div').replaceChildren(...el(pages.home()).querySelector('header + div').childNodes);
+    });
+  }
+  const menu = main.querySelector('#list-menu');
+  if (menu) menu.onclick = () => showMenu('list-menu', [['Share List', 'icon-share'], ['Report List', 'icon-flag']]);
+  const input = main.querySelector('input');
+  const popup = main.querySelector('.popup');
+  if (popup) {
+    const suggest = () => popup.replaceChildren(el(`<div role="listbox">${input.value ? 'Suggestion for ' + input.value : 'Try searching for people'}</div>`));
+    input.onfocus = input.oninput = suggest;
+    input.form.onsubmit = event => { event.preventDefault(); router.navigate({to: '/search?q=' + input.value}); };
+  }
+  document.title = {home: 'Home / X', list: 'Example / X', tweet: 'Someone on X: "Focused" / X', explore: 'Explore / X', search: 'firefox - Search / X'}[name] ?? location.pathname + ' / X';
+  renderNav();
 }
-addEventListener('resize', layout);
-addEventListener('popstate', render);
-function replaceNavigation() {
-  const nav = document.querySelector('header nav');
-  const replacement = nav.cloneNode(true);
-  replacement.classList.remove('truiter-nav-ready');
-  replacement.querySelectorAll('.truiter-nav').forEach(link => link.remove());
-  nav.replaceWith(replacement);
-  layout();
+function navigate(to) { router.navigate({to}); }
+
+function portal(html) {
+  const node = el(`<div data-base-ui-portal><div role="presentation">${html}</div></div>`);
+  document.body.append(node);
+  return node;
+}
+function showMenu(trigger, items) {
+  const node = portal(`<div data-slot="xds-menu-content" role="menu" aria-labelledby="${trigger}">${items.map(([label, icon]) =>
+    `<div data-slot="xds-menu-item" role="menuitem" id="item-${icon}"><svg data-icon="${icon}"><path d="M0 0"/></svg><span>${label}</span></div>`).join('')}</div>`);
+  node.addEventListener('keydown', event => { if (event.key === 'Escape') node.remove(); });
+  return node;
 }
 function showBlockMenu(account, dialogAccount) {
-  const menu = document.createElement('div');
-  const item = document.createElement('button');
-  item.dataset.testid = 'block';
-  item.textContent = 'Block @' + account;
-  item.addEventListener('click', () => {
-    menu.remove();
-    const dialog = document.createElement('div');
-    dialog.setAttribute('role', 'dialog');
-    const heading = document.createElement('h2');
-    heading.textContent = 'Block @' + dialogAccount + '?';
-    const confirm = document.createElement('button');
-    confirm.dataset.testid = 'confirmationSheetConfirm';
-    confirm.textContent = 'Block';
-    confirm.addEventListener('click', () => {
-      document.body.dataset.blocked = dialogAccount;
-      dialog.remove();
-    });
-    dialog.append(heading, confirm);
-    document.querySelector('#layers').append(dialog);
-  });
-  menu.append(item);
-  document.querySelector('#layers').append(menu);
+  const node = showMenu('tweet-menu', [['Block @' + account, 'icon-block']]);
+  node.querySelector('[role=menuitem]').onclick = () => {
+    node.remove();
+    const dialog = portal(`<div role="dialog" data-slot="xds-modal-surface"><h2>Block @${dialogAccount}?</h2><div data-slot="xds-modal-footer-actions"><button data-slot="xds-button" class="bg-btn-destructive">Block</button></div></div>`);
+    dialog.querySelector('button').onclick = () => { document.body.dataset.blocked = dialogAccount; dialog.remove(); };
+  };
 }
-function showListMenu() {
-  const popup = document.createElement('div');
-  popup.innerHTML = '<div><div><div><div role="menuitem"><span>Switch</span><svg><path d="M3 2h18.61l-3.5 7 3.5 7H5v6H3V2zm2 12h13.38l-2.5-5 2.5-5H5v10z"/></svg></div></div></div></div>';
-  document.querySelector('#layers').append(popup);
-}
-layout();
+addEventListener('resize', renderNav);
+addEventListener('popstate', render);
 render();
-</script>
+</script></body></html>

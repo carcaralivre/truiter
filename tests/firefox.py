@@ -55,76 +55,121 @@ def check(client, origin):
             if result:
                 return result
             time.sleep(0.05)
-        raise AssertionError(script)
+        raise AssertionError(script + "\n" + execute("return (document.documentElement.dataset.truiterError || '') + document.body.className + document.querySelector('main').innerHTML"))
 
     def resize(width):
         client._send_message("WebDriver:SetWindowRect", {"width": width, "height": 800})
         wait(f"return innerWidth === {width}")
 
+    def shown(selector):
+        return f"(() => {{ const e = document.querySelector({json.dumps(selector)}); return Boolean(e && e.getClientRects().length); }})()"
+
     def nav_is_aligned(wide):
-        wait(f"""const nav = document.querySelector('header nav');
+        wait(f"""const nav = document.querySelector('nav');
           const icons = [...nav.querySelectorAll('svg')];
           const links = [...nav.querySelectorAll('.truiter-nav')];
-          return icons.length === 4 && links.length === 2 &&
+          return icons.length === 5 && links.length === 2 &&
+            links.map(link => link.getAttribute('href')).join() === '/tester/lists,/settings' &&
+            links.every(link => !link.querySelector('.bg-btn-brand')) &&
+            links[1].nextElementSibling.id === 'more' &&
             new Set(icons.map(icon => icon.getBoundingClientRect().left)).size === 1 &&
             links.every(link => Boolean(link.textContent.trim()) === {str(wide).lower()}) &&
-            getComputedStyle(nav.querySelector('[data-testid="AppTabBar_More_Menu"]')).display === 'none';""")
+            !{shown('#more')} && !{shown('#sidebar-compose-post')};""")
 
+    def wait_menu(menu, item):
+        execute(f"document.querySelector('{menu}').click()")
+        wait(f"return {shown(item)}")
+
+    # Home opens on Following, without Retweets, ads or suggestions.
     client.navigate(origin + "/home")
     resize(1440)
+    wait("return document.body.classList.contains('HomeTimeline')")
+    wait("return document.querySelector('[data-pinned-timeline=following]').getAttribute('aria-selected') === 'true'")
+    wait("""return [...document.querySelectorAll('main li')].map(row => Boolean(row.firstElementChild.getClientRects().length)).join()
+            === 'true,false,false,false'""")
+    assert not execute(f"return {shown('aside')} || {shown('#grok-dock')} || {shown('#chat-dock')} || {shown('[data-engagement-action=share]')}")
+    gap = execute("return document.documentElement.clientWidth - document.querySelector('main').getBoundingClientRect().right")
+    assert abs(gap - 70) < 1, gap
+    assert execute("return document.querySelector('main').getBoundingClientRect().width") > 1000
+    # X's own tabs still work.
+    client.find_element("css selector", "[data-pinned-timeline=for-you]").click()
+    wait("return document.querySelector('[data-pinned-timeline=for-you]').getAttribute('aria-selected') === 'true'")
+
     nav_is_aligned(True)
     resize(900)
     nav_is_aligned(False)
-    execute("window.wrappedJSObject.replaceNavigation()")
-    nav_is_aligned(False)
 
+    # Explore waits for the user, and hides its feed and empty suggestions.
     execute("window.wrappedJSObject.navigate('/explore')")
     wait("return document.body.classList.contains('Explore')")
     assert execute("return document.activeElement.tagName") == "BODY"
-    assert not execute("return document.querySelector('[id^=typeaheadDropdown]') !== null")
-    execute("document.querySelector('#react-root').dataset.loaded = 'yes'")
+    assert not execute(f"return {shown('#explore-feed')}")
+    execute("document.querySelector('main').dataset.loaded = 'yes'")
     field = client.find_element("css selector", "input")
     field.click()
+    wait("return document.querySelector('[role=listbox]') !== null")
+    assert not execute(f"return {shown('[role=listbox]')}")
     field.send_keys("firefox")
-    wait("return document.querySelector('[id^=typeaheadDropdown]')?.textContent === 'Suggestion for firefox'")
+    wait(f"return {shown('[role=listbox]')} && document.querySelector('[role=listbox]').textContent === 'Suggestion for firefox'")
     field.send_keys(Keys.ENTER)
-    wait("""return location.pathname === '/search' && document.querySelector('input').value === 'firefox' &&
-                   document.querySelector('#react-root').dataset.loaded === 'yes'""")
+    wait("return location.pathname === '/search' && document.body.classList.contains('Search')")
+    # Search results keep the sidebar column.
     resize(1280)
+    wait(f"return {shown('aside')}")
     nav_is_aligned(True)
     execute("history.back()")
     wait("return location.pathname === '/explore' && document.activeElement.tagName === 'BODY'")
-    resize(760)
-    client.navigate(origin + "/explore")
-    nav_is_aligned(False)
-    client.find_element("css selector", "#truiter-nav-settings").click()
-    wait("return location.pathname === '/settings'")
 
+    # Settings and Lists navigate without a reload.
+    client.find_element("css selector", "#truiter-nav-settings").click()
+    wait("return location.pathname === '/settings' && document.querySelector('main').dataset.loaded === 'yes'")
+    client.find_element("css selector", "#truiter-nav-lists").click()
+    wait("return location.pathname === '/tester/lists' && document.querySelector('main').dataset.loaded === 'yes'")
+
+    # The focused Tweet gets its interaction links back and loses its views.
+    execute("window.wrappedJSObject.navigate('/someone/status/1')")
+    wait("return document.querySelector('.cpft-interaction-links')?.textContent.replace(/\\s/g, '') === '3quotes1,500reposts'")
+    assert not execute(f"return {shown('a[href$=analytics]')}")
+
+    # Fast block only confirms the account whose menu was used.
     execute("window.wrappedJSObject.showBlockMenu('tester', 'different')")
-    client.find_element("css selector", '[data-testid="block"]').click()
-    wait("return document.querySelector('[data-testid=confirmationSheetConfirm]') !== null")
+    client.find_element("css selector", "#item-icon-block").click()
+    wait("return document.querySelector('[role=dialog]') !== null")
+    time.sleep(0.2)
     assert not execute("return Boolean(document.body.dataset.blocked)")
-    execute("document.querySelector('[role=dialog]').remove(); window.wrappedJSObject.showBlockMenu('tester', 'tester')")
-    client.find_element("css selector", '[data-testid="block"]').click()
+    execute("document.querySelector('[data-base-ui-portal]').remove(); window.wrappedJSObject.showBlockMenu('tester', 'tester')")
+    client.find_element("css selector", "#item-icon-block").click()
     wait("return document.body.dataset.blocked === 'tester'")
 
+    # The List menu toggles Retweets, in every tab, and only for real clicks.
+    item = "[data-truiter-list-retweets]"
+    stored = "JSON.parse(document.getElementById('cpftSettings').textContent).listRetweets"
+    retweet = shown("[data-href='/someone/status/31']")
     execute("window.wrappedJSObject.navigate('/i/lists/123')")
     wait("return document.body.classList.contains('List')")
-    execute("window.wrappedJSObject.showListMenu()")
-    wait("return document.querySelector('[data-truiter-list-retweets]') !== null")
-    execute("window.wrappedJSObject.document.querySelector('[data-truiter-list-retweets]').click()")
-    assert execute("return JSON.parse(document.getElementById('cpftSettings').textContent).listRetweets") == "ignore"
+    assert execute(f"return {retweet}")
+    wait_menu("#list-menu", item)
+    assert execute(f"return document.querySelector('{item}').textContent") == "Turn off Retweets"
+    execute(f"window.wrappedJSObject.document.querySelector('{item}').click()")
+    assert execute(f"return {stored}") == "ignore"
     original = client.current_window_handle
     other = client.open(type="tab")["handle"]
     client.switch_to_window(other)
-    client.navigate(origin + "/home")
+    client.navigate(origin + "/i/lists/123")
+    wait(f"return document.body.classList.contains('List') && {retweet}")
     client.switch_to_window(original)
-    client.find_element("css selector", "[data-truiter-list-retweets]").click()
-    wait("return JSON.parse(document.getElementById('cpftSettings').textContent).listRetweets === 'hide'")
+    client.find_element("css selector", item).click()
+    wait(f"return {stored} === 'hide' && !{retweet} && document.querySelector('[role=menu]') === null")
+    wait_menu("#list-menu", item)
+    assert execute(f"return document.querySelector('{item}').textContent") == "Turn on Retweets"
     client.switch_to_window(other)
-    wait("return JSON.parse(document.getElementById('cpftSettings').textContent).listRetweets === 'hide'")
+    wait(f"return {stored} === 'hide' && !{retweet}")
+    # The preference is there from the start on the next load.
+    client.navigate(origin + "/i/lists/123")
+    wait(f"return document.body.classList.contains('List') && {stored} === 'hide' && !{retweet}")
+
     assert not execute("return document.documentElement.dataset.truiterError || ''")
-    print("Firefox: navigation, search, block confirmation, and cross-tab preference passed")
+    print("Firefox: timelines, navigation, search, focused Tweet, block confirmation, and List Retweets passed")
 
 
 def main():

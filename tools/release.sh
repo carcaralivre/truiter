@@ -17,7 +17,7 @@ case "$command" in
     mkdir -p "$stage/tools" "$stage/tests"
     cp BUILD.md "$stage/"
     cp tools/package.json tools/package-lock.json tools/update.sh tools/pre.py \
-      tools/prune.mjs tools/runtime.patch tools/upstream-commit tools/release.sh \
+      tools/prune.mjs tools/truiter.js tools/upstream-commit tools/release.sh \
       tools/fontes.sh tools/tsconfig.json "$stage/tools/"
     cp tests/artifacts.py tests/runtime.test.cjs tests/firefox.py tests/fixture.html \
       tests/requirements.txt "$stage/tests/"

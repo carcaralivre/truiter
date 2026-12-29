@@ -7,75 +7,108 @@ import _traverse from '@babel/traverse'
 import * as t from '@babel/types'
 const traverse = _traverse.default ?? _traverse
 
+// Names as in CPFT's default-settings.js.
 const FOLD = {
-  enabled: true,
-  debug: false,
-  debugLogTimelineStats: false,
   // Home timeline
-  alwaysUseLatestTweets: true,
+  defaultToFollowing: true,
+  defaultFollowingToRecent: true,
+  hideFollowingMenu: false,
   hideForYouTimeline: false,
-  sortFollowing: 'mostRecent',
   hideManageTimelines: false,
+  disableHomeTimeline: false,
+  disabledHomeTimelineRedirect: 'notifications',
   retweets: 'hide',
   quoteTweets: 'ignore',
-  mutableQuoteTweets: false,
   hideSeeNewTweets: true,
-  hideWhoToFollowEtc: true,
+  hideSuggestedContentTimeline: true,
   hideInlinePrompts: true,
+  hideTimelineTweetBox: false,
   fullWidthContent: true,
   fullWidthMedia: true,
-  // UI improvements
-  addAddMutedWordMenuItem: false,
-  fastBlock: true,
+  // Tweets
   hideUnavailableQuoteTweets: true,
   hideProfileRetweets: false,
-  hideNotificationLikes: false,
-  hideNotificationRetweets: false,
-  hideSuggestedContentSearch: true,
-  defaultToLatestSearch: false,
+  hideAiTweets: false,
+  hidePaidPartnerships: false,
+  hidePremiumReplies: false,
+  showPremiumReplyBusiness: true,
+  showPremiumReplyFollowedBy: true,
+  showPremiumReplyFollowersCount: false,
+  showPremiumReplyFollowersCountAmount: '1000000',
+  showPremiumReplyFollowing: true,
+  showPremiumReplyGovernment: true,
+  hideDiscoverSuggestions: true,
   tweakQuoteTweetsPage: true,
-  // X fixes
-  replaceLogo: false,
-  revertMediaCarousel: true,
-  revertProfileTabs: false,
-  revertTwemoji: true,
-  darkModeTheme: 'lightsOut',
-  hideViews: true,
-  hideVerifiedNotificationsTab: true,
-  restoreTweetSource: true,
-  addFocusedTweetAccountLocation: true,
-  addUserHoverCardAccountLocation: true,
   restoreLinkHeadlines: true,
   restoreQuoteTweetsLink: true,
   restoreOtherInteractionLinks: true,
+  addFocusedTweetAccountLocation: true,
+  addUserHoverCardAccountLocation: true,
   sortReplies: 'relevant',
   hideSortRepliesMenu: false,
-  twitterBlueChecks: 'replace',
-  hideTwitterBlueReplies: false,
-  showPremiumReplyBusiness: true,
-  showPremiumReplyFollowedBy: true,
-  showPremiumReplyFollowing: true,
-  showPremiumReplyGovernment: true,
-  showBlueReplyFollowersCount: false,
-  showBlueReplyFollowersCountAmount: '1000000',
-  hideTwitterBlueUpsells: true,
-  hideGrokNav: false,
-  hideGrokTweets: false,
-  hideEditImage: true,
-  hideJobsNav: true,
+  // The old grid of photos instead of the carousel (was revertMediaCarousel)
+  tweetMediaGrid: true,
+  unblurSensitiveContent: true,
+  disableVideoScrolling: false,
+  disableVideoLooping: false,
+  bypassMediaContextMenu: false,
+  cleanTweetLinks: false,
+  hideBookmarkButton: false,
+  showBookmarkButtonUnderFocusedTweets: true,
+  hideShareTweetButton: true,
+  hideViews: true,
+  hideMetrics: false,
+  hideBookmarkMetrics: true,
+  hideFollowingMetrics: true,
+  hideLikeMetrics: true,
+  hideProfileHeaderMetrics: true,
+  hideQuoteTweetMetrics: true,
+  hideReplyMetrics: true,
+  hideRetweetMetrics: true,
+  reducedInteractionMode: false,
+  // Notifications
+  hideNotifications: 'ignore',
+  hideNotificationLikes: false,
+  hideNotificationRecommendations: false,
+  hideNotificationRetweets: false,
+  // Premium and other X products
+  premiumBlueChecks: 'replace',
+  hidePremiumUpsells: true,
+  hideVerifiedTabs: true,
   hideSubscriptions: true,
+  hideEditImage: true,
+  hideGrok: false,
   hideMoney: false,
-  disableNflFeatures: true,
-  // UI tweaks
+  fastBlock: true,
+  // Appearance
+  revertXBranding: false,
+  darkModeTheme: 'lightsOut',
+  lightModeTheme: 'light',
   dontUseChirpFont: false,
-  disableTweetTextFormatting: false,
+  fontSize: 'default',
   navBaseFontSize: false,
-  navDensity: 'default',
   dropdownMenuFontWeight: true,
   uninvertFollowButtons: true,
-  followButtonStyle: 'monochrome',
-  bypassAgeVerification: true,
-  unblurSensitiveContent: true,
+  themeFollowButtons: false,
+  removeSidebarPanelGradients: false,
+  // Navigation
+  hideComposeTweet: true,
+  hideAccountSwitcher: true,
+  hideChatDrawer: true,
+  hideExploreNav: false,
+  hideExploreNavWithSidebar: true,
+  hideExplorePageContents: true,
+  hideConnectNav: true,
+  hideCreatorStudioNav: true,
+  hideBusinessNav: true,
+  hideAdsNav: true,
+  hideSpacesNav: true,
+  hideArticlesNav: false,
+  hideCalls: false,
+  hideChatNav: false,
+  hideCommunitiesNav: false,
+  hideHistoryNav: false,
+  hideListsNav: false,
   // Sidebar
   hideSidebarContent: true,
   showRelevantPeople: false,
@@ -83,52 +116,11 @@ const FOLD = {
   hideSuggestedFollows: false,
   hideTodaysNews: false,
   hideWhatsHappening: false,
-  // Remove algorithmic content
-  hideExplorePageContents: true,
-  hideMoreFromThisAuthor: true,
-  hideMoreTweets: true,
-  // Reduce "engagement"
-  hideMetrics: false,
-  hideBookmarkMetrics: true,
-  hideFollowingMetrics: true,
-  hideLikeMetrics: true,
-  hideQuoteTweetMetrics: true,
-  hideReplyMetrics: true,
-  hideRetweetMetrics: true,
-  hideTotalTweetsMetrics: true,
-  reducedInteractionMode: false,
-  hideComposeTweet: true,
-  disableHomeTimeline: false,
-  disabledHomeTimelineRedirect: 'notifications',
-  hideNotifications: 'ignore',
-  // Hide UI items
-  hideBookmarkButton: false,
-  showBookmarkButtonUnderFocusedTweets: true,
-  hideShareTweetButton: true,
-  hideViewActivityLinks: true,
-  hideTimelineTweetBox: false,
-  hideAccountSwitcher: true,
-  hideMessagesDrawer: true,
-  hideExploreNav: false,
-  hideExploreNavWithSidebar: true,
-  hideConnectNav: true,
-  hideChatNav: false,
-  hideCalls: false,
-  hideHistoryNav: false,
-  hideCreatorStudioNav: true,
-  // Hide "More" menu items
-  hideListsNav: false,
-  hideCommunitiesNav: false,
-  hideBusinessNav: true,
-  hideAdsNav: true,
-  hideSpacesNav: true,
-  // Mobile only (defaults)
   hideLiveBroadcastBar: false,
-  hideMessagesBottomNavItem: false,
-  preventNextVideoAutoplay: true,
-  // Experiments
-  customCss: '',
 }
+
+// Changed at runtime by the List menu.
+const DYNAMIC = new Set(['hideListRetweets'])
 
 const KEEP_LOCALES = new Set(['en', 'pt'])
 
@@ -143,6 +135,7 @@ const ast = recast.parse(code, {
 })
 
 const unknown = new Set()
+const used = new Set()
 
 function isConst(node) {
   if (!node) return false
@@ -166,6 +159,17 @@ function hasLexical(block) {
   return block.body.some(s => t.isVariableDeclaration(s) && s.kind != 'var' || t.isFunctionDeclaration(s) || t.isClassDeclaration(s))
 }
 
+// Whether a statement declares anything visible outside itself.
+function hoists(path) {
+  let found = false
+  path.traverse({
+    FunctionDeclaration(p) { found = true; p.stop() },
+    VariableDeclaration(p) { if (p.node.kind == 'var') { found = true; p.stop() } },
+    Function(p) { p.skip() },
+  })
+  return found
+}
+
 function replaceStatement(path, stmt) {
   if (!stmt) {
     if (path.parentPath.isIfStatement() && path.key == 'alternate') path.parentPath.node.alternate = null
@@ -184,11 +188,12 @@ function replaceStatement(path, stmt) {
 traverse(ast, {
   MemberExpression(path) {
     let {node} = path
-    if (!t.isIdentifier(node.object, {name: 'config'}) || node.computed || !t.isIdentifier(node.property)) return
-    if (path.scope.getBinding('config')?.scope.path.type != 'Program' &&
-        path.scope.getBinding('config')?.scope.block.type != 'FunctionExpression') return
+    if (!t.isIdentifier(node.object, {name: 'settings'})) return
+    if (node.computed) throw new Error('computed setting: ' + recast.print(node).code)
     let key = node.property.name
-    if (!(key in FOLD)) { unknown.add(key); return }
+    if (DYNAMIC.has(key)) return
+    if (!Object.hasOwn(FOLD, key)) { unknown.add(key); return }
+    used.add(key)
     if (path.parentPath.isAssignmentExpression({left: node}) || path.parentPath.isUpdateExpression()) {
       throw new Error('assignment to folded key ' + key)
     }
@@ -196,14 +201,16 @@ traverse(ast, {
   },
   VariableDeclarator(path) {
     let {node} = path
-    if (t.isIdentifier(node.id, {name: 'config'}) && t.isObjectExpression(node.init)) {
-      node.init.properties = node.init.properties.filter(p => !(t.isIdentifier(p.key) && p.key.name in FOLD))
-    }
     if (t.isIdentifier(node.id, {name: 'locales'}) && t.isObjectExpression(node.init)) {
       node.init.properties = node.init.properties.filter(p => KEEP_LOCALES.has(p.key.name ?? p.key.value))
     }
   },
 })
+
+// A setting which hasn't been decided on needs a look.
+if (unknown.size) throw new Error('settings missing from FOLD: ' + [...unknown].join(', '))
+const unused = Object.keys(FOLD).filter(key => !used.has(key))
+if (unused.length) console.error('settings not used upstream:', unused.join(', '))
 
 // 2. Simplify constant expressions and dead branches until nothing changes.
 let changed = true
@@ -276,7 +283,8 @@ while (changed) {
       const unreachable = path.get('body').slice(i + 1)
       // Even unreachable statements can introduce hoisted or lexical bindings.
       for (const statement of unreachable) {
-        if (statement.isExpressionStatement() || statement.isReturnStatement() || statement.isThrowStatement()) {
+        if (statement.isExpressionStatement() || statement.isReturnStatement() || statement.isThrowStatement() ||
+            (statement.isTryStatement() || statement.isIfStatement() || statement.isLoop()) && !hoists(statement)) {
           statement.remove()
           changed = true
         }
@@ -366,15 +374,5 @@ function isRemovableInit(init) {
   return false
 }
 
-// 3. Drop config keys nothing reads any more.
-traverse.cache.clear()
-traverse(ast, {
-  VariableDeclarator(path) {
-    if (!t.isIdentifier(path.node.id, {name: 'config'}) || !t.isObjectExpression(path.node.init)) return
-    let used = new Set()
-    traverse(ast, {MemberExpression(p) { if (t.isIdentifier(p.node.object, {name: 'config'}) && t.isIdentifier(p.node.property)) used.add(p.node.property.name) }})
-    path.node.init.properties = path.node.init.properties.filter(p => used.has(p.key.name))
-  },
-})
 fs.writeFileSync(output, WRAP_START + recast.print(ast, {quote: 'single', reuseWhitespace: true}).code + WRAP_END)
-console.error('rounds', rounds, 'unfolded config keys:', [...unknown].join(', '))
+console.error('rounds', rounds)

@@ -1,37 +1,42 @@
 /* Truiter's own tweaks on top of script.js (which carries the Control Panel
    for Twitter CSS). The page classes on <body> come from script.js. */
 
-/* The same right edge on every page as on Chat, Calls and Grok. On those
-   pages X wraps the column in a div with padding-right: 70px; script.js
-   already makes main > div span the full width, so the same padding there
-   gives every other page the same gap, and the column keeps its border. */
-body:not(.Search, .Chat, .Calls, .Grok) main[role="main"] > div {
-  box-sizing: border-box !important;
-  padding-right: 70px !important;
-}
-body:not(.Search, .Chat, .Calls, .Grok) div[data-testid="primaryColumn"] {
-  border-right: 1px solid rgb(56, 68, 77) !important; /* Dim */
-}
-body.Default:not(.Search, .Chat, .Calls, .Grok) div[data-testid="primaryColumn"] {
-  border-right-color: rgb(239, 243, 244) !important;
-}
-body.LightsOut:not(.Search, .Chat, .Calls, .Grok) div[data-testid="primaryColumn"] {
-  border-right-color: rgb(47, 51, 54) !important;
+/* Keep the content off the right edge of the window on the pages where
+   script.js hides the sidebar, with a border closing the column. */
+@media (min-width: 512px) {
+  body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) div:has(> main) {
+    box-sizing: border-box !important;
+    padding-inline-end: 70px !important;
+  }
+  body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) div > main {
+    border-inline-end: 1px solid var(--x-border-divider) !important;
+  }
 }
 
 /* Explore: no "Try searching for…" box under the field while it is empty.
    Suggestions still show once something is typed. */
-body.Explore main form[role="search"]:has(input[data-testid="SearchBox_Search_Input"]:placeholder-shown) [id^="typeaheadDropdown"] {
+body.Explore:has(main form[role="search"] input[data-slot="xds-combobox-input"]:placeholder-shown)
+  :is([data-base-ui-portal]:has([role="listbox"]), main form[role="search"] [role="listbox"]) {
   display: none !important;
 }
 
 /* No floating Grok button in the corner (Grok stays in the nav). The chat
-   drawer next to it is hidden by script.js. */
-div[data-testid="GrokDrawer"] {
+   dock next to it is hidden by script.js. */
+[data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] [data-icon="icon-logo-grok"]) {
   display: none !important;
 }
 
-/* "More" (a <button>) is replaced by Lists and Settings, added by nav.js. */
-header nav.truiter-nav-ready [data-testid="AppTabBar_More_Menu"] {
+/* "More" is replaced by Lists and Settings, added by nav.js. */
+nav:has(> a[href="/home"]):has(> .truiter-nav)
+  :is(button[aria-haspopup="menu"], [data-slot="xds-menu-trigger"]):not(:has(.x-avatar)) {
   display: none !important;
+}
+
+/* The Retweets item which script.js adds to the List menu doesn't get X's own
+   highlight, which is set from its menu component. */
+[data-truiter-list-retweets] {
+  cursor: pointer;
+}
+[data-truiter-list-retweets]:hover {
+  background-color: var(--x-btn-ghost-hover) !important;
 }

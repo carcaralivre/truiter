@@ -14,20 +14,25 @@ function section(start, end) {
   return script.slice(offset, boundary);
 }
 
-test('only same-origin Following requests are changed and native XHR arguments survive', () => {
+test('Following requests are sorted by Recent and native XHR arguments survive', () => {
   const host = 'https://x.com';
   const XMLHttpRequest = class {
     open(...args) { this.args = args; }
     send(...args) { this.body = args; }
   };
   const context = vm.createContext({
-    XMLHttpRequest, URL, document: {baseURI: host}, location: {origin: host},
-    userSortedFollowing: false,
+    XMLHttpRequest, URL, location: {origin: host}, settings: {}, error: assert.fail,
   });
-  vm.runInContext(section('const nativeXhrOpen', '/** @type {boolean} */'), context);
+  vm.runInContext(section('/** @param {string} url */\nfunction isFollowingTimelineRequest', '//#endregion'), context);
+  vm.runInContext(`patchRequests({
+    patchUrl: (method, url) => method == 'GET' ? patchFollowingUrl(url) : url,
+    shouldPatchBody: (method, url) => method == 'POST' && isFollowingTimelineRequest(url),
+    patchBody: patchFollowingBody,
+  })`, context);
+
   const xhr = new XMLHttpRequest();
-  const endpoint = '/i/api/graphql/example/HomeLatestTimeline';
-  const url = new URL(endpoint, host);
+  const endpoint = 'https://api.x.com/graphql/example/HomeLatestTimelineQuery';
+  const url = new URL(endpoint);
   url.searchParams.set('variables', JSON.stringify({enableRanking: true, label: '100%'}));
   xhr.open('GET', url, true, 'name', 'pass');
   assert.deepEqual(xhr.args.slice(2), [true, 'name', 'pass']);
@@ -39,53 +44,93 @@ test('only same-origin Following requests are changed and native XHR arguments s
   xhr.open('POST', endpoint);
   xhr.send(body);
   assert.equal(JSON.parse(xhr.body[0]).variables.enableRanking, false);
-  xhr.open('POST', '/i/api/graphql/example/AnotherOperation');
+  xhr.open('POST', 'https://api.x.com/graphql/example/AnotherOperation');
   xhr.send(body);
   assert.deepEqual(xhr.body, [body]);
-  xhr.open('POST', new URL(endpoint, 'https://example.org'));
+  xhr.open('POST', new URL('/graphql/example/HomeLatestTimelineQuery', 'https://example.org'));
   xhr.send(body);
   assert.deepEqual(xhr.body, [body]);
-  context.userSortedFollowing = true;
-  xhr.open('GET', url);
-  assert.equal(xhr.args[1], url);
+  const otherUrl = new URL('/graphql/example/HomeLatestTimelineQuery', 'https://example.org');
+  otherUrl.search = url.search;
+  xhr.open('GET', otherUrl);
+  assert.equal(String(xhr.args[1]), String(otherUrl));
 });
 
 test('account location shares in-flight work and tolerates network failure', async () => {
   let requests = 0;
   let complete;
   const context = vm.createContext({
-    AbortSignal, document: {cookie: ''}, lang: 'en',
+    document: {cookie: 'ct0=token'}, lang: 'en', warn() {},
     fetch: () => {
       requests++;
       return new Promise((resolve, reject) => { complete = {resolve, reject}; });
     },
   });
-  vm.runInContext(section('const accountLocationCache', '\nfunction getStateEntities'), context);
-  const first = context.getAccountLocation('tester');
-  const second = context.getAccountLocation('Tester');
+  vm.runInContext(section('const getAccountLocation = ', '\n})()\n') + '\n})()\nthis.lookup = getAccountLocation', context);
+  const first = context.lookup('tester', 'xweb');
+  const second = context.lookup('Tester', 'xweb');
   assert.equal(first, second);
   assert.equal(requests, 1);
   complete.reject(new Error('unavailable'));
   assert.equal(await first, null);
-  assert.equal(await context.getAccountLocation('tester'), null);
+  assert.equal(await context.lookup('tester', 'xweb'), null);
   assert.equal(requests, 1);
 });
 
-test('cancelled DOM lookup disconnects immediately', async () => {
-  let queries = 0;
+test('disconnecting the page observers cancels a pending DOM lookup', async () => {
   let disconnects = 0;
+  const pageObservers = new Map();
   const context = vm.createContext({
-    setTimeout, clearTimeout,
-    document: {querySelector() { queries++; return null; }},
+    setTimeout, clearTimeout, pageObservers, log() {}, warn() {},
+    document: {body: {querySelector: () => null}},
     MutationObserver: class { observe() {} disconnect() { disconnects++; } },
   });
-  vm.runInContext(section('function getElement(', '\nfunction getTopLevelProps'), context);
-  const controller = new AbortController();
-  const result = context.getElement('.missing', {signal: controller.signal});
-  controller.abort();
+  vm.runInContext(section('let logObserverDisconnects', '/**') +
+    section('function getElement(', '//#region Requests'), context);
+  const result = context.getElement('.missing', {name: 'missing'});
+  pageObservers.get('getElement: missing').disconnect();
   assert.equal(await result, null);
   assert.equal(disconnects, 1);
-  assert.equal(queries, 1);
+  assert.equal(pageObservers.size, 0);
+});
+
+test('Retweets are hidden in Home, and in Lists only when asked to', () => {
+  const context = vm.createContext({
+    currentPageType: 'HomeTimeline', settings: {hideListRetweets: false}, isOnSeparatedTweetsTimeline: () => false,
+  });
+  vm.runInContext(section('function shouldHideTimelineTweet(', '//#endregion'), context);
+  const hidden = (type, id) => Boolean(context.shouldHideTimelineTweet(type, id));
+  assert.equal(hidden('RETWEET', 'urt:home:following:1'), true);
+  assert.equal(hidden('RETWEETED_QUOTE_TWEET', 'urt:home:following:1'), true);
+  assert.equal(hidden('TWEET', 'urt:home:following:1'), false);
+  assert.equal(hidden('QUOTE_TWEET', 'urt:home:following:1'), false);
+  assert.equal(hidden('RETWEET', 'urt:list-tweets:1'), false);
+  context.settings.hideListRetweets = true;
+  assert.equal(hidden('RETWEET', 'urt:list-tweets:1'), true);
+  context.currentPageType = 'Profile';
+  assert.equal(hidden('RETWEET', 'urt:reposts:1'), false);
+  assert.equal(hidden('RETWEET', 'urt:profile:1'), false);
+});
+
+test('sensitive media is shown without touching other responses', async () => {
+  const context = vm.createContext({Headers, Response, lang: 'en'});
+  vm.runInContext(section('  async function patchXwebResponse(', '\n  function main()'), context);
+  const url = 'https://api.x.com/graphql/example/TweetDetail?variables=1';
+  const respond = data => new Response(JSON.stringify(data), {headers: {'content-type': 'application/json'}});
+  const sensitive = {tweet: {__typename: 'Tweet', legacy: {possibly_sensitive: true}, media_entities2: [{sensitive_media_warning: {}}]}};
+  const patched = await (await context.patchXwebResponse(respond(sensitive), url)).json();
+  assert.equal(patched.tweet.legacy.possibly_sensitive, false);
+  assert.equal(patched.tweet.media_entities2[0].sensitive_media_warning, null);
+  const untouched = respond({tweet: {__typename: 'Tweet', legacy: {}}});
+  assert.equal(await context.patchXwebResponse(untouched, url), untouched);
+  const elsewhere = respond(sensitive);
+  assert.equal(await context.patchXwebResponse(elsewhere, 'https://example.org/graphql/a/b'), elsewhere);
+});
+
+test('script.js and styles.css agree on which pages keep their own layout', () => {
+  const styles = readFileSync(join(__dirname, '..', 'styles.css'), 'utf8');
+  const [, pages] = /fullWidthPages = '(:not\(:is\([^']+\)\))'/.exec(script);
+  assert.equal(styles.split(`body${pages} `).length - 1, 2);
 });
 
 test('pruning preserves hoisted declarations and effectful initializers', () => {
@@ -107,59 +152,14 @@ test('pruning preserves hoisted declarations and effectful initializers', () => 
   }
 });
 
-test('a tabbed timeline only follows replacement nodes that match its selector', async () => {
-  const observers = new Map();
-  let changes = 0;
-  let scans = 0;
-  const frames = [];
-  class Element {
-    constructor(timeline) { this.timeline = timeline; this.isConnected = true; }
-    matches() { return this.timeline; }
-    hasAttribute() { return true; }
+test('a setting without a decision fails the build', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'truiter-prune-'));
+  try {
+    const input = join(dir, 'input.js');
+    writeFileSync(input, 'void function() {\nif (settings.somethingNew) console.log(1)\n}()\n');
+    assert.throws(() => execFileSync(process.execPath, [join(__dirname, '../tools/prune.mjs'), input, join(dir, 'out.js')], {stdio: 'pipe'}),
+      /settings missing from FOLD: somethingNew/);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
   }
-  const timeline = new Element(true);
-  timeline.parentElement = {};
-  const context = vm.createContext({
-    HTMLElement: Element,
-    Selectors: {TIMELINE: '.timeline'},
-    pageSetup: new AbortController(),
-    pageObservers: new Map(),
-    pageIsNot: () => () => false,
-    getElement: async () => timeline,
-    observeElement: (_target, callback, options) => observers.set(options.name, callback),
-    requestAnimationFrame: callback => frames.push(callback),
-    onTimelineChange: () => scans++,
-  });
-  vm.runInContext(section('async function observeTimeline(', 'async function observeIndividualTweetTimeline('), context);
-  await context.observeTimeline('Search', {isTabbed: true, onTabChanged: () => changes++});
-  observers.get('timeline parent')([{addedNodes: [new Element(false)]}]);
-  assert.equal(changes, 0);
-  observers.get('timeline parent')([{addedNodes: [new Element(true)]}]);
-  assert.equal(changes, 1);
-  observers.get('timeline')([{}]);
-  observers.get('timeline')([{}]);
-  assert.equal(frames.length, 1);
-  frames.shift()();
-  assert.equal(scans, 1);
-});
-
-test('link headlines remain literal text', () => {
-  class Element {
-    children = [];
-    style = {};
-    dataset = {};
-    append(...children) { this.children.push(...children); }
-    getAttribute() { return 'example.org News <update> & notes'; }
-  }
-  const link = new Element();
-  const context = vm.createContext({
-    document: {createElement: () => new Element()},
-    fontFamilyRule: null,
-  });
-  vm.runInContext(section('function restoreLinkHeadline(', '/**\n * @param {{'), context);
-  const tweet = {querySelector: () => link};
-  context.restoreLinkHeadline(tweet);
-  context.restoreLinkHeadline(tweet);
-  assert.equal(link.children.length, 1);
-  assert.equal(link.children[0].children[1].textContent, 'News <update> & notes');
 });

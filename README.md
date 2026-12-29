@@ -2,33 +2,39 @@
 
 Extensão para Firefox que devolve o Twitter cronológico, sem os penduricalhos do X.
 
-Versão enxuta do [Control Panel for Twitter](https://github.com/insin/control-panel-for-twitter), só com as funções que eu uso, sempre ligadas. O código de `script.js` é o original com essas configurações fixadas e todo o resto removido; `styles.css` e `nav.js` são os retoques da própria Truiter por cima.
+Versão enxuta do [Control Panel for Twitter](https://github.com/insin/control-panel-for-twitter), só com as funções que eu uso, sempre ligadas. O código de `script.js` é o original com essas configurações fixadas e todo o resto removido; `styles.css`, `nav.js` e `tools/truiter.js` são os retoques da própria Truiter por cima.
+
+A partir da 3.0, funciona só na interface nova do X. Quem ainda estiver na antiga deve ficar na 2.0.
 
 **Timeline inicial**
 - Abre sempre em "Seguindo", ordenado pelos mais recentes.
 - Esconde os Retweets, o "Ver novos Tweets", o conteúdo sugerido e os avisos no meio da timeline.
-- Conteúdo, mídias e cards em largura total, sem a coluna lateral, em todas as páginas (menos nos resultados de busca, onde fica o campo de pesquisa).
+- Conteúdo, mídias e cards em largura total, sem a coluna lateral, em todas as páginas (menos nos resultados de busca, onde ficam os filtros).
 
 **Melhorias**
 - Bloqueio rápido quando o diálogo confirma a mesma conta.
-- Esconde citações e respostas de contas bloqueadas e silenciadas, e o conteúdo sugerido na busca.
+- Esconde citações e respostas de contas bloqueadas e silenciadas.
 - Nas listas, o menu da lista ganha "Desativar/Ativar Retweets" (a preferência global fica salva e é sincronizada entre abas).
 - Na página de citações de um tweet, esconde o tweet citado repetido.
 
 **Correções do X**
-- Carrossel de mídias antigo, Twemoji, tema escuro "Lights out" e selo do Twitter Blue no lugar do selo azul.
-- Esconde visualizações, a aba de seguidores verificados, upsells do Premium, "Editar imagem", Vagas, Assinaturas e recursos da NFL.
-- Restaura a origem do tweet, as manchetes dos links e os links de citações e interações abaixo dos tweets.
+- Fotos em grade em vez do carrossel e selo do Twitter Blue no lugar do selo azul.
+- Esconde visualizações, a aba de seguidores verificados, upsells do Premium, "Editar imagem" e Assinaturas.
+- Restaura as manchetes dos links e os links de citações e interações abaixo dos tweets.
 - Mostra o país da conta no tweet aberto e no cartão do perfil.
 
 **Interface**
 - Fonte normal nos menus suspensos e botões Seguir/Seguindo monocromáticos, sem inversão.
-- Pula a verificação de idade e tira o desfoque de conteúdo sensível.
-- Esconde a barra lateral, o conteúdo do Explorar, "Mais deste autor", sugestões do "Descobrir" e o botão de escrever tweet.
-- Esconde o botão Compartilhar, os links "Ver atividade", o trocador de contas e os itens Seguir, Creator Studio, Business, Anúncios e Criar Espaço.
+- Tira o desfoque de conteúdo sensível.
+- Esconde a barra lateral, o conteúdo do Explorar, sugestões do "Descobrir" e o botão de escrever tweet.
+- Esconde o botão Compartilhar, o trocador de contas e os itens Seguir, Creator Studio, Business, Anúncios e Criar Espaço.
 - O menu "Mais" dá lugar a Listas e Configurações direto na barra lateral.
 - Esconde a gaveta de mensagens e o botão flutuante do Grok no canto da janela; na busca, some a caixa "Try searching for…" enquanto o campo está vazio.
-- Todas as páginas ficam com a mesma margem à direita que o Chat, as Chamadas e o Grok já têm.
+- Uma margem à direita separa o conteúdo da borda da janela.
+
+**Ainda sem equivalente na interface nova**
+
+O original não tem estas funções para a interface nova, e por isso saíram na 3.0: Twemoji, pular a verificação de idade, a origem do tweet, e esconder "Mais deste autor", "Ver atividade", Vagas, recursos da NFL e o conteúdo sugerido na busca.
 
 ## Desenvolvimento
 
@@ -55,8 +61,10 @@ Antes de assinar, incremente a versão em `manifest.json`. Para a AMO, execute
 
 `sh tools/update.sh` reconstrói a partir do commit fixado em `tools/upstream-commit`.
 Para atualizar o upstream, execute `sh tools/update.sh <commit>` ou
-`sh tools/update.sh main` e revise o resultado. O processo aplica as preferências
-de `tools/prune.mjs` e as correções locais de `tools/runtime.patch`.
+`sh tools/update.sh main` e revise o resultado. O processo tira o que não
+serve à Truiter e encaixa `tools/truiter.js` (`tools/pre.py`), e depois aplica as
+preferências de `tools/prune.mjs`. Se o original mudar um trecho que a Truiter altera
+ou ganhar uma opção nova, o processo para com erro em vez de perder a função.
 
 ## Licença
 

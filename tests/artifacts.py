@@ -11,7 +11,7 @@ runtime = {
 }
 source = runtime | {"BUILD.md"} | {
     f"tools/{name}" for name in (
-        "package.json", "package-lock.json", "pre.py", "prune.mjs", "runtime.patch",
+        "package.json", "package-lock.json", "pre.py", "prune.mjs", "truiter.js",
         "tsconfig.json", "upstream-commit", "update.sh", "release.sh", "fontes.sh",
     )
 } | {

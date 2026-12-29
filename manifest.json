@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Truiter",
-  "version": "2.0",
+  "version": "3.0",
   "description": "Devolve o Twitter cronológico, sem os penduricalhos do X.",
   "browser_specific_settings": {
     "gecko": {
@@ -28,6 +28,7 @@
     {
       "matches": ["https://x.com/*", "https://twitter.com/*"],
       "js": ["nav.js"],
+      "world": "MAIN",
       "run_at": "document_idle"
     }
   ],

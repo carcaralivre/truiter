@@ -28,7 +28,7 @@ browser.storage.local.get({ listRetweets: "ignore" }).then(stored => {
 let pendingWrite = Promise.resolve();
 document.addEventListener("click", event => {
   if (!event.isTrusted || !(event.target instanceof Element) ||
-      !event.target.closest('#layers [role="menuitem"][data-truiter-list-retweets]')) return;
+      !event.target.closest('[data-slot="xds-menu-content"] [data-truiter-list-retweets]')) return;
 
   revision++;
   pendingWrite = pendingWrite.then(async () => {
