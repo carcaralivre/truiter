@@ -2216,6 +2216,9 @@ const xweb = function() {
     let $trigger = document.getElementById($menu.getAttribute('aria-labelledby') || '')
     // Tweets in the List and the navigation have menus too
     if (!$trigger?.closest('main') || $trigger.closest('article, li[data-index]')) return
+    // The header has a Share menu, followed by a More menu for other people's Lists
+    let $triggers = Array.from($trigger.closest('header')?.querySelectorAll('[data-slot="xds-menu-trigger"]') || [])
+    if ($triggers.length && $triggers.at(-1) != $trigger) return
     let $template = Array.from($menu.querySelectorAll('[data-slot="xds-menu-item"]')).find($item =>
       $item.querySelector('svg') && !/destructive/.test($item.className) && $item.getAttribute('aria-disabled') != 'true')
     if (!$template) return

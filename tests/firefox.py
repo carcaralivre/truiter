@@ -57,8 +57,8 @@ def check(client, origin):
             time.sleep(0.05)
         raise AssertionError(script + "\n" + execute("return (document.documentElement.dataset.truiterError || '') + document.body.className + document.querySelector('main').innerHTML"))
 
-    def resize(width):
-        client._send_message("WebDriver:SetWindowRect", {"width": width, "height": 800})
+    def resize(width, height=800):
+        client._send_message("WebDriver:SetWindowRect", {"width": width, "height": height})
         wait(f"return innerWidth === {width}")
 
     def shown(selector):
@@ -66,14 +66,17 @@ def check(client, origin):
 
     def nav_is_aligned(wide):
         wait(f"""const nav = document.querySelector('nav');
-          const icons = [...nav.querySelectorAll('svg')];
+          const icons = [...nav.querySelectorAll('a')].map(link => link.querySelector('svg'));
           const links = [...nav.querySelectorAll('.truiter-nav')];
           return icons.length === 5 && links.length === 2 &&
             links.map(link => link.getAttribute('href')).join() === '/tester/lists,/settings' &&
             links.every(link => !link.querySelector('.bg-btn-brand')) &&
             links[1].nextElementSibling.id === 'more' &&
             new Set(icons.map(icon => icon.getBoundingClientRect().left)).size === 1 &&
-            links.every(link => Boolean(link.textContent.trim()) === {str(wide).lower()}) &&
+            links.map(link => link.textContent).join() === 'Lists,Settings' &&
+            links.every(link => link.querySelectorAll('svg').length === 1 &&
+              link.querySelector('.text-headline2').dataset.label === link.textContent &&
+              Boolean(link.querySelector('.label').getBoundingClientRect().width) === {str(wide).lower()}) &&
             !{shown('#more')} && !{shown('#sidebar-compose-post')};""")
 
     def wait_menu(menu, item):
@@ -88,9 +91,14 @@ def check(client, origin):
     wait("""return [...document.querySelectorAll('main li')].map(row => Boolean(row.firstElementChild.getClientRects().length)).join()
             === 'true,false,false,false'""")
     assert not execute(f"return {shown('aside')} || {shown('#grok-dock')} || {shown('#chat-dock')} || {shown('[data-engagement-action=share]')}")
-    gap = execute("return document.documentElement.clientWidth - document.querySelector('main').getBoundingClientRect().right")
-    assert abs(gap - 70) < 1, gap
-    assert execute("return document.querySelector('main').getBoundingClientRect().width") > 1000
+    # The content fills the window, past X's 1280px and 600px limits.
+    for width in (1440, 1920, 900):
+        resize(width)
+        left, right = execute("""const main = document.querySelector('main').getBoundingClientRect();
+            return [main.left - document.querySelector('[data-app-frame-nav]').getBoundingClientRect().right,
+                    document.documentElement.clientWidth - main.right]""")
+        assert abs(left) < 1 and abs(right - 70) < 1, (width, left, right)
+    resize(1440)
     # X's own tabs still work.
     client.find_element("css selector", "[data-pinned-timeline=for-you]").click()
     wait("return document.querySelector('[data-pinned-timeline=for-you]').getAttribute('aria-selected') === 'true'")
@@ -98,6 +106,12 @@ def check(client, origin):
     nav_is_aligned(True)
     resize(900)
     nav_is_aligned(False)
+    # Short windows keep the items X would move to "More".
+    resize(1440, 420)
+    nav_is_aligned(True)
+    profile = shown("nav > a[href='/tester']")
+    assert execute(f"return {profile} && {shown('#truiter-nav-lists')} && {shown('#truiter-nav-settings')}")
+    resize(1440)
 
     # Explore waits for the user, and hides its feed and empty suggestions.
     execute("window.wrappedJSObject.navigate('/explore')")
@@ -148,6 +162,11 @@ def check(client, origin):
     execute("window.wrappedJSObject.navigate('/i/lists/123')")
     wait("return document.body.classList.contains('List')")
     assert execute(f"return {retweet}")
+    # Only the last of the header's menus gets the item.
+    wait_menu("#list-share", "#item-icon-share")
+    time.sleep(0.2)
+    assert not execute(f"return Boolean(document.querySelector('{item}'))")
+    execute("document.querySelector('[data-base-ui-portal]').remove()")
     wait_menu("#list-menu", item)
     assert execute(f"return document.querySelector('{item}').textContent") == "Turn off Retweets"
     execute(f"window.wrappedJSObject.document.querySelector('{item}').click()")

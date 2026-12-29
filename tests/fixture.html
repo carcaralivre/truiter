@@ -4,8 +4,20 @@ addEventListener("unhandledrejection", event => document.documentElement.dataset
 </script><script async src="https://abs.twimg.com/x-web/x-web/entry-client-fixture.js"></script><style>
 :root { --x-border-divider: rgb(47, 51, 54); --x-btn-ghost-hover: rgb(30, 30, 30); }
 body { margin: 0; }
-[data-app-frame] { display: grid; grid-template-columns: max-content 1fr; }
+[data-app-frame] { max-width: 1280px; margin: 0 auto; }
+[data-app-frame] > div { display: grid; grid-template-columns: auto minmax(0, 600px); }
+@media (min-width: 1024px) { [data-app-frame] > div { grid-template-columns: auto 1fr; } }
+[data-app-frame-nav] { width: 260px; }
+[data-rail-overflow] { container-type: size; container-name: rail; height: 100vh; }
+@container rail (block-size < 500px) { .rail-row-500 { display: none !important; } }
 nav { display: flex; flex-direction: column; align-items: flex-start; width: max-content; }
+nav .icon { display: grid; }
+nav .icon > * { grid-area: 1 / 1; }
+nav a > span { display: flex; }
+nav .label { display: block; overflow: hidden; max-width: 200px; }
+nav .text-headline2::after { content: attr(data-label); display: block; height: 0; overflow: hidden; font-weight: bold; visibility: hidden; }
+.opacity-0 { opacity: 0; }
+@media (width < 1100px) { nav .label { max-width: 0; } [data-app-frame-nav] { width: 60px; } }
 nav a, nav button { display: flex; padding: 12px; }
 nav svg { display: block; width: 26px; height: 26px; }
 .content { display: grid; grid-template-columns: 600px 350px; }
@@ -13,10 +25,10 @@ main { max-width: 600px; }
 [hidden] { display: none !important; }
 </style></head><body>
 <svg aria-hidden="true" width="0" height="0"><symbol id="icon-verified-premium-color"><path d="M0 0h1v1z"/></symbol></svg>
-<div data-app-frame>
+<div data-app-frame><div>
   <div data-app-frame-nav></div>
   <div class="content"><main></main><aside><div><div><section>What's happening</section></div></div></aside></div>
-</div>
+</div></div>
 <div data-slot="xds-dock">
   <div data-slot="xds-dock-window" id="grok-dock"><button data-slot="xds-dock-launcher"><svg data-icon="icon-logo-grok"></svg></button></div>
   <div data-slot="xds-dock-window" id="chat-dock"><button data-slot="xds-dock-launcher"><svg data-icon="icon-chat"></svg></button></div>
@@ -54,12 +66,11 @@ function el(html) {
 
 const LINKS = [['/home', 'Home', 'icon-home'], ['/notifications', 'Notifications', 'icon-bell'], ['/tester', 'Profile', 'icon-person']];
 function renderNav() {
-  const compact = innerWidth < 1100;
-  const icon = name => `<span aria-hidden="true"><span class="grid"><svg data-icon="${name}"><path d="M0 0h24v24z"/></svg></span>${name === 'icon-bell' ? '<span class="absolute"><span class="bg-btn-brand" aria-label="2 unread">2</span></span>' : ''}</span>`;
-  const text = label => compact ? '' : `<span class="text-headline2">${label}</span>`;
-  navContainer.replaceChildren(el(`<nav>${LINKS.map(([href, label, name]) =>
-    `<a class="group/sidebar-item" href="${href}" aria-label="${label}"${href === location.pathname ? ' aria-current="page"' : ''}><span>${icon(name)}${text(label)}</span></a>`).join('')}
-    <button id="more" data-slot="xds-menu-trigger" aria-haspopup="menu">More</button><button id="sidebar-compose-post">Post</button></nav>`));
+  const icon = (name, active) => `<span aria-hidden="true"><span class="icon"><span class="${active ? 'opacity-0' : ''}"><svg data-icon="${name}"><path d="M0 0h24v24z"/></svg></span><span class="${active ? '' : 'opacity-0'}"><svg data-icon="${name}-fill"><path d="M0 0h24v24z"/></svg></span></span>${name === 'icon-bell' ? '<span class="absolute"><span class="bg-btn-brand" aria-label="2 unread">2</span></span>' : ''}</span>`;
+  const text = label => `<span class="label" aria-hidden="true"><span class="text-headline2" data-label="${label}">${label}</span></span>`;
+  navContainer.replaceChildren(el(`<div data-rail-overflow><nav>${LINKS.map(([href, label, name]) =>
+    `<a class="group/sidebar-item${href === '/tester' ? ' rail-row-500' : ''}" href="${href}" aria-label="${label}"${href === location.pathname ? ' aria-current="page"' : ''}><span>${icon(name, href === location.pathname)}${text(label)}</span></a>`).join('')}
+    <button id="more" class="group/sidebar-item" data-slot="xds-menu-trigger" aria-haspopup="menu" aria-label="More menu items" type="button">More</button></nav><button id="sidebar-compose-post">Post</button></div>`));
   for (const a of navContainer.querySelectorAll('a')) {
     a.onclick = event => { event.preventDefault(); router.navigate({to: a.getAttribute('href')}); };
   }
@@ -81,13 +92,13 @@ const pages = {
   home: () => `<div><header data-page-header><div role="tablist">${['for-you', 'following'].map(name =>
     `<button role="tab" data-pinned-timeline="${name}" aria-selected="${name === tab}"${name === tab ? ' data-active' : ''}>${name}</button>`).join('')}</div></header>
     <div>${timeline(`urt:home:${tab}:1`, [tweet(10), tweet(11, {social: 'icon-repost-fill'}), AD, SUGGESTIONS])}</div></div>`,
-  list: () => `<div><header data-page-header><h1>Example</h1><button id="list-menu" data-slot="xds-menu-trigger" aria-haspopup="menu">…</button></header>
+  list: () => `<div><header data-page-header><h1>Example</h1><button id="list-share" data-slot="xds-menu-trigger" aria-haspopup="menu">Share</button><button id="list-menu" data-slot="xds-menu-trigger" aria-haspopup="menu">…</button></header>
     <div>${timeline('urt:list-tweets:123', [tweet(30), tweet(31, {social: 'icon-repost-fill'})])}</div></div>`,
   tweet: () => `<div><header data-page-header></header>${timeline('urt:conversation:1', [
     `<div data-navigation-stop tabindex="-1"><article><div>Focused</div><div id="time-row"><a href="/someone/status/1">1:00 PM</a><span aria-hidden="true">·</span><a href="/someone/status/1/analytics">5 Views</a></div>
       <div><div role="group"><div data-engagement-action="like"><button aria-label="Like"></button></div></div><i></i></div></article></div>`,
     tweet(2)])}</div>`,
-  explore: () => `<div><div><div><form role="search"><input data-slot="xds-combobox-input" placeholder="Search"><div class="popup"></div></form></div></div><div id="explore-feed">Trends</div></div>`,
+  explore: () => `<div><div><div><form role="search"><input data-slot="xds-combobox-input" placeholder="Search"></form></div></div><div id="explore-feed">Trends</div></div>`,
   search: () => `<div><header data-page-header><form role="search"><input data-slot="xds-combobox-input" placeholder="Search"></form></header><div></div></div>`,
 };
 function pageName() {
@@ -111,11 +122,15 @@ function render() {
     });
   }
   const menu = main.querySelector('#list-menu');
-  if (menu) menu.onclick = () => showMenu('list-menu', [['Share List', 'icon-share'], ['Report List', 'icon-flag']]);
+  if (menu) menu.onclick = () => showMenu('list-menu', [['Report List', 'icon-flag'], ['Block @someone', 'icon-block']]);
+  const share = main.querySelector('#list-share');
+  if (share) share.onclick = () => showMenu('list-share', [['Copy link to List', 'icon-link'], ['Share List', 'icon-share']]);
   const input = main.querySelector('input');
-  const popup = main.querySelector('.popup');
-  if (popup) {
-    const suggest = () => popup.replaceChildren(el(`<div role="listbox">${input.value ? 'Suggestion for ' + input.value : 'Try searching for people'}</div>`));
+  document.querySelector('#suggestions')?.remove();
+  if (name === 'explore') {
+    const popup = el('<div id="suggestions" data-base-ui-portal><div role="presentation"><div data-slot="xds-combobox-content"></div></div></div>');
+    document.body.append(popup);
+    const suggest = () => popup.querySelector('[data-slot]').replaceChildren(el(`<div data-slot="xds-combobox-list" role="listbox">${input.value ? 'Suggestion for ' + input.value : 'Try searching for people'}</div>`));
     input.onfocus = input.oninput = suggest;
     input.form.onsubmit = event => { event.preventDefault(); router.navigate({to: '/search?q=' + input.value}); };
   }
@@ -131,7 +146,7 @@ function portal(html) {
 }
 function showMenu(trigger, items) {
   const node = portal(`<div data-slot="xds-menu-content" role="menu" aria-labelledby="${trigger}">${items.map(([label, icon]) =>
-    `<div data-slot="xds-menu-item" role="menuitem" id="item-${icon}"><svg data-icon="${icon}"><path d="M0 0"/></svg><span>${label}</span></div>`).join('')}</div>`);
+    `<div data-slot="xds-menu-item" role="menuitem" id="item-${icon}"><svg data-icon="${icon}"><path d="M0 0"/></svg><div>${label}</div></div>`).join('')}</div>`);
   node.addEventListener('keydown', event => { if (event.key === 'Escape') node.remove(); });
   return node;
 }

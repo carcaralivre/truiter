@@ -130,7 +130,7 @@ test('sensitive media is shown without touching other responses', async () => {
 test('script.js and styles.css agree on which pages keep their own layout', () => {
   const styles = readFileSync(join(__dirname, '..', 'styles.css'), 'utf8');
   const [, pages] = /fullWidthPages = '(:not\(:is\([^']+\)\))'/.exec(script);
-  assert.equal(styles.split(`body${pages} `).length - 1, 2);
+  assert.equal(styles.split(`body${pages} `).length - 1, styles.split(':not(:is(').length - 1);
 });
 
 test('pruning preserves hoisted declarations and effectful initializers', () => {

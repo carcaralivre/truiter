@@ -154,6 +154,8 @@
     const lang = document.documentElement.lang?.startsWith("pt") ? "pt" : "en";
     const a = /** @type {HTMLAnchorElement} */ (template.cloneNode(true));
     for (const name of ["aria-current", "data-status", "aria-describedby", "data-testid"]) a.removeAttribute(name);
+    // On short windows X hides the items with these classes, moving them to "More".
+    for (const name of [...a.classList]) if (name.startsWith("rail-row-")) a.classList.remove(name);
     a.classList.add("truiter-nav");
     a.id = `truiter-nav-${item.id}`;
     a.setAttribute("href", item.href(user));
@@ -162,8 +164,11 @@
     // Notification badges
     for (const badge of a.querySelectorAll(".bg-btn-brand")) badge.remove();
 
+    // The first icon is the regular one. A filled one for the current page can
+    // be stacked on it, with the one which doesn't apply made transparent.
     const [svg, ...otherIcons] = a.querySelectorAll("svg");
     for (const icon of otherIcons) icon.remove();
+    svg.parentElement?.classList.remove("opacity-0");
     svg.removeAttribute("data-icon");
     svg.setAttribute("viewBox", "0 0 24 24");
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -173,7 +178,12 @@
 
     const label = a.querySelector(".text-headline2") ?? [...a.querySelectorAll("*")].find(el =>
       !el.closest("svg") && el.childElementCount === 0 && el.textContent.trim());
-    if (label) label.textContent = item.label[lang];
+    if (label) {
+      label.textContent = item.label[lang];
+      label.classList.remove("font-bold");
+      // Reserves the width of the bold label.
+      if (label.hasAttribute("data-label")) label.setAttribute("data-label", item.label[lang]);
+    }
     return a;
   }
 
