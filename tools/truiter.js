@@ -26,8 +26,116 @@ async function watchListRetweets() {
 
 watchListRetweets()
 //#endregion
+
+//#region Account location
+// Replaces upstream's version: it asks X to stop for a while when X says there
+// have been too many requests, and knows more than one id for the query.
+const getAccountLocation = (() => {
+  // The id X's own code uses changes with its releases; older ones tend to last
+  let queryIds = ['ysRHzREnu4E91WyHK0TzZw', 'bRnrA7UOXQ6H9sQwe9202Q']
+  let cache = new Map()
+  let pausedUntil = 0
+
+  /** @param {string} screenName */
+  async function request(screenName) {
+    let csrfToken = (document.cookie || '').split(';').map(c => c.trim()).find(c => c.startsWith('ct0='))?.slice(4)
+    if (!csrfToken) return null
+    let variables = encodeURIComponent(JSON.stringify({
+      screenName, __relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider: true,
+    }))
+    for (let id of queryIds) {
+      let response = await fetch(`https://api.x.com/graphql/${id}/AboutAccountQuery?variables=${variables}`, {
+        credentials: 'include',
+        headers: {
+          // The public token of X's web app, the same for everyone
+          'authorization': 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA',
+          'content-type': 'application/json',
+          'x-twitter-active-user': 'yes',
+          'x-twitter-auth-type': 'OAuth2Session',
+          'x-twitter-client-language': lang,
+          'x-csrf-token': csrfToken,
+        },
+      })
+      if (response.status == 429) {
+        let reset = Number(response.headers.get('x-rate-limit-reset')) * 1000
+        pausedUntil = reset > Date.now() ? reset : Date.now() + 15 * 60 * 1000
+        return null
+      }
+      if (response.ok) {
+        queryIds = [id]
+        return (await response.json()).data?.user_result_by_screen_name?.result?.about_profile || null
+      }
+      // An unknown query
+      if (response.status != 400 && response.status != 404) return null
+    }
+    return null
+  }
+
+  /** @param {string} screenName */
+  return function getAccountLocation(screenName) {
+    if (!/^[a-zA-Z\d_]{1,20}$/.test(screenName)) return Promise.resolve(null)
+    let now = Date.now()
+    for (let [key, {created}] of cache) {
+      if (now - created < 300000) break
+      cache.delete(key)
+    }
+    let key = screenName.toLowerCase()
+    let existing = cache.get(key)
+    if (existing) return existing.promise
+    if (now < pausedUntil) return Promise.resolve(null)
+    let promise = request(screenName).catch(() => null)
+    cache.set(key, {created: now, promise})
+    return promise
+  }
+})()
+//#endregion
 // --- xweb ---
 //#region Truiter
+/**
+ * X opens many dialogs (reports, shortcuts, adding to a List…) as routes over
+ * the current page, showing another URL while the page stays as it was.
+ */
+function isRoutedModalOpen() {
+  if (location.pathname == currentPagePath) return false
+  viewerRouter ||= findRouter()
+  return viewerRouter?.state?.location?.search?.['@modal'] !== undefined
+}
+
+/** @type {string} */
+let initialPageType
+
+/**
+ * Pages are identified when X sets the title. Until then, the ones which keep
+ * their own layout would briefly show with Truiter's.
+ */
+function markInitialPage() {
+  let type = getPageType(location.pathname, '')
+  if (!['Search', 'Chat', 'Calls', 'Grok', 'ImmersiveMediaViewer'].includes(type)) return
+  observeElement($html, (_, observer) => {
+    if (!document.body) return
+    observer.disconnect()
+    // X can have set the title already
+    if (currentPageType) return
+    document.body.classList.add(type)
+    initialPageType = type
+  }, {leading: true, name: 'initial page', observers: globalObservers})
+}
+
+/**
+ * X's J and K shortcuts go to the next element with this attribute and get
+ * stuck when it can't be focused, so hidden items must not have it.
+ * @param {Element} $item
+ */
+function syncNavigationStops($item) {
+  let [from, to] = ['data-navigation-stop', 'data-truiter-navigation-stop']
+  if (!$item.matches('.HiddenAd, .HiddenTweet')) [from, to] = [to, from]
+  for (let $stop of [$item, ...$item.querySelectorAll(`[${from}]`)]) {
+    if (!$stop.hasAttribute(from)) continue
+    $stop.setAttribute(to, $stop.getAttribute(from))
+    $stop.removeAttribute(from)
+  }
+}
+
 function refreshListRetweets() {
   // Lists can also be pinned to Home
   if (currentPageType == 'List' || currentPageType == 'HomeTimeline') processCurrentPage()

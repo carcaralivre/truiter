@@ -106,9 +106,12 @@ def check(client, origin):
     nav_is_aligned(True)
     resize(900)
     nav_is_aligned(False)
+    named = "document.querySelector('#truiter-nav-lists').dispatchEvent(new PointerEvent('pointerenter')); return document.querySelector('#truiter-nav-lists').title"
+    assert execute(named) == "Lists"
     # Short windows keep the items X would move to "More".
     resize(1440, 420)
     nav_is_aligned(True)
+    assert execute(named) == ""
     profile = shown("nav > a[href='/tester']")
     assert execute(f"return {profile} && {shown('#truiter-nav-lists')} && {shown('#truiter-nav-settings')}")
     resize(1440)
@@ -137,7 +140,10 @@ def check(client, origin):
     # Settings and Lists navigate without a reload.
     client.find_element("css selector", "#truiter-nav-settings").click()
     wait("return location.pathname === '/settings' && document.querySelector('main').dataset.loaded === 'yes'")
+    wait("return document.querySelector('#truiter-nav-settings').getAttribute('aria-current') === 'page'")
     client.find_element("css selector", "#truiter-nav-lists").click()
+    wait("""return document.querySelector('#truiter-nav-lists').getAttribute('aria-current') === 'page' &&
+            !document.querySelector('#truiter-nav-settings').hasAttribute('aria-current')""")
     wait("return location.pathname === '/tester/lists' && document.querySelector('main').dataset.loaded === 'yes'")
 
     # The focused Tweet gets its interaction links back and loses its views.
@@ -186,6 +192,20 @@ def check(client, origin):
     # The preference is there from the start on the next load.
     client.navigate(origin + "/i/lists/123")
     wait(f"return document.body.classList.contains('List') && {stored} === 'hide' && !{retweet}")
+
+    # X's J and K shortcuts skip the hidden Retweet and still reach other Tweets.
+    stops = "[...document.querySelectorAll('main [data-navigation-stop]')].map(stop => stop.dataset.href)"
+    wait(f"return JSON.stringify({stops}) === JSON.stringify(['/someone/status/30'])")
+
+    # A dialog with its own URL, and a new count in the title, leave the page behind it working.
+    execute("window.wrappedJSObject.openRoutedDialog('/i/keyboard_shortcuts')")
+    wait("return location.pathname === '/i/keyboard_shortcuts' && document.title.startsWith('(3) ')")
+    time.sleep(0.2)
+    assert execute("return document.body.classList.contains('List')")
+    execute("window.wrappedJSObject.addRetweet(32)")
+    wait("""return document.querySelector("[data-href='/someone/status/32']") !== null""")
+    time.sleep(0.2)
+    assert not execute(f"""return {shown("[data-href='/someone/status/32']")}""")
 
     assert not execute("return document.documentElement.dataset.truiterError || ''")
     print("Firefox: timelines, navigation, search, focused Tweet, block confirmation, and List Retweets passed")

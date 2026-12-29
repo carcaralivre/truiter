@@ -28,7 +28,7 @@
   /**
    * @typedef {{
    *   navigate: (options: {to: string}) => unknown,
-   *   subscribe: Function,
+   *   subscribe: (event: string, listener: () => void) => unknown,
    *   options?: {context?: {viewerScreenName?: string}},
    * }} XRouter
    */
@@ -53,7 +53,11 @@
           if (!node) continue;
           for (const found of [node.memoizedProps?.router, node.memoizedProps?.value]) {
             if (typeof found?.navigate === "function" && typeof found?.subscribe === "function" &&
-                found.options?.context) return router = found;
+                found.options?.context) {
+              // Which item is the current page changes with each navigation.
+              found.subscribe("onResolved", syncNavItems);
+              return router = found;
+            }
           }
           stack.push(node.sibling, node.child);
         }
@@ -69,12 +73,16 @@
   /** @type {Element | null} */
   let observedTemplate = null;
   let timer = 0;
+  let retryDelay = 250;
   const templateObserver = new MutationObserver(syncNavItems);
   const navObserver = new MutationObserver(syncNavItems);
 
-  // The nav can render before the router can be found.
+  // The nav can render before the router can be found. Give up after a minute:
+  // looking for it walks the whole React tree.
   function retry() {
-    if (!timer) timer = setTimeout(() => { timer = 0; syncNavItems(); }, 500);
+    if (timer || retryDelay > 32000) return;
+    timer = setTimeout(() => { timer = 0; syncNavItems(); }, retryDelay);
+    retryDelay *= 2;
   }
 
   /** @param {Element} link */
@@ -133,6 +141,7 @@
         }
       } else {
         link.addEventListener("click", navigate);
+        link.addEventListener("pointerenter", nameIcon);
       }
       const current = existing ?? link;
       if (more) {
@@ -160,6 +169,8 @@
     a.id = `truiter-nav-${item.id}`;
     a.setAttribute("href", item.href(user));
     a.setAttribute("aria-label", item.label[lang]);
+    const isCurrent = `${location.pathname}/`.toLowerCase().startsWith(`${item.href(user)}/`.toLowerCase());
+    if (isCurrent) a.setAttribute("aria-current", "page");
 
     // Notification badges
     for (const badge of a.querySelectorAll(".bg-btn-brand")) badge.remove();
@@ -181,10 +192,19 @@
     if (label) {
       label.textContent = item.label[lang];
       label.classList.remove("font-bold");
+      if (isCurrent) label.classList.replace("font-medium", "font-bold");
       // Reserves the width of the bold label.
       if (label.hasAttribute("data-label")) label.setAttribute("data-label", item.label[lang]);
     }
     return a;
+  }
+
+  // X names its own items in a tooltip while the nav shows only icons.
+  /** @param {PointerEvent} event */
+  function nameIcon(event) {
+    const link = /** @type {HTMLElement} */ (event.currentTarget);
+    const label = link.querySelector(".text-headline2")?.parentElement;
+    link.title = label && !label.getBoundingClientRect().width ? link.getAttribute("aria-label") ?? "" : "";
   }
 
   // Navigate inside the app, like X's own links do, instead of reloading.

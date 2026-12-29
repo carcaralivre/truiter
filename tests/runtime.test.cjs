@@ -86,7 +86,7 @@ test('disconnecting the page observers cancels a pending DOM lookup', async () =
     MutationObserver: class { observe() {} disconnect() { disconnects++; } },
   });
   vm.runInContext(section('let logObserverDisconnects', '/**') +
-    section('function getElement(', '//#region Requests'), context);
+    section('function getElement(', '/** @param {string} url */\nfunction isFollowingTimelineRequest'), context);
   const result = context.getElement('.missing', {name: 'missing'});
   pageObservers.get('getElement: missing').disconnect();
   assert.equal(await result, null);
@@ -114,7 +114,7 @@ test('Retweets are hidden in Home, and in Lists only when asked to', () => {
 
 test('sensitive media is shown without touching other responses', async () => {
   const context = vm.createContext({Headers, Response, lang: 'en'});
-  vm.runInContext(section('  async function patchXwebResponse(', '\n  function main()'), context);
+  vm.runInContext(section('  const SENSITIVE_RE', '\n  function main()'), context);
   const url = 'https://api.x.com/graphql/example/TweetDetail?variables=1';
   const respond = data => new Response(JSON.stringify(data), {headers: {'content-type': 'application/json'}});
   const sensitive = {tweet: {__typename: 'Tweet', legacy: {possibly_sensitive: true}, media_entities2: [{sensitive_media_warning: {}}]}};
@@ -125,6 +125,114 @@ test('sensitive media is shown without touching other responses', async () => {
   assert.equal(await context.patchXwebResponse(untouched, url), untouched);
   const elsewhere = respond(sensitive);
   assert.equal(await context.patchXwebResponse(elsewhere, 'https://example.org/graphql/a/b'), elsewhere);
+});
+
+test('responses without sensitive media are not parsed', async () => {
+  let parsed = 0;
+  const context = vm.createContext({Headers, Response, lang: 'en', JSON: {
+    stringify: JSON.stringify, parse(...args) { parsed++; return JSON.parse(...args); },
+  }});
+  vm.runInContext(section('  const SENSITIVE_RE', '\n  function main()'), context);
+  const patch = async data => {
+    parsed = 0;
+    const response = new Response(JSON.stringify(data), {headers: {'content-type': 'application/json'}});
+    const patched = await context.patchXwebResponse(response, 'https://api.x.com/graphql/example/HomeTimeline');
+    return {changed: patched !== response, parsed};
+  };
+  assert.deepEqual(await patch({tweet: {__typename: 'Tweet', legacy: {possibly_sensitive: false}, media_entities2: [{sensitive_media_warning: null}]}}),
+    {changed: false, parsed: 0});
+  for (const data of [
+    {__typename: 'Tweet', legacy: {possibly_sensitive: true}},
+    {__typename: 'Tweet', media_entities2: [{sensitive_media_warning: {adult_content: true}}]},
+    {__typename: 'TweetWithVisibilityResults', media_visibility_results: {blurred_image_interstitial: {opacity: 1}}},
+    {__typename: 'User', profile_metadata: {profile_interstitial_type: 'sensitive_media'}},
+    {__typename: 'User', profile_metadata: {profile_interstitial_type: 'offensive_profile_content'}},
+  ]) assert.deepEqual(await patch(data), {changed: true, parsed: 1}, JSON.stringify(data));
+});
+
+test('country lookups pause when X asks for fewer requests', async () => {
+  let now = 1_000_000_000_000;
+  let requests = [];
+  let respond;
+  const context = vm.createContext({
+    lang: 'pt', document: {cookie: 'a=b; ct0=token'}, encodeURIComponent,
+    Date: {now: () => now},
+    fetch: async url => { requests.push(url); return respond(url); },
+  });
+  vm.runInContext(section('const getAccountLocation = (() => {', '\n//#endregion') + '\nglobalThis.lookup = getAccountLocation', context);
+  const found = {data: {user_result_by_screen_name: {result: {about_profile: {account_based_in: 'Brazil'}}}}};
+  // An id X no longer knows falls back to the other one, which is then remembered
+  respond = url => url.includes('ysRHzREnu4E91WyHK0TzZw') ? new Response('', {status: 404}) : Response.json(found);
+  assert.equal((await context.lookup('one')).account_based_in, 'Brazil');
+  assert.equal(requests.length, 2);
+  await context.lookup('ONE');
+  assert.equal(requests.length, 2);
+  await context.lookup('two');
+  assert.equal(requests.length, 3);
+  respond = () => new Response('', {status: 429, headers: {'x-rate-limit-reset': String(now / 1000 + 60)}});
+  assert.equal(await context.lookup('three'), null);
+  assert.equal(await context.lookup('four'), null);
+  assert.equal(requests.length, 4);
+  now += 61_000;
+  respond = () => Response.json(found);
+  assert.equal((await context.lookup('four')).account_based_in, 'Brazil');
+  assert.equal(await context.lookup('../bad'), null);
+  assert.equal(requests.length, 5);
+});
+
+test('only the terms and privacy pages are left alone, not similar usernames', () => {
+  const run = pathname => {
+    let started = false;
+    const context = vm.createContext({location: {pathname}, document: {}, globalObservers: new Map(), observeElement() { started = true; }});
+    vm.runInContext(script.slice(script.lastIndexOf('function main() {'), script.lastIndexOf('//#endregion')) + '\nmain()', context);
+    return started;
+  };
+  for (const path of ['/tos', '/privacy', '/en/tos', '/pt/privacy/', '/en/tos/previous', '/en/privacy/previous/version_12',
+                      '/i/oauth2/authorize', '/oauth/authorize', '/account/access']) assert.equal(run(path), false, path);
+  for (const path of ['/home', '/toshiba', '/privacyint', '/tosca/status/1', '/i/lists/1']) assert.equal(run(path), true, path);
+});
+
+test('hidden items are skipped by the J and K shortcuts until shown again', () => {
+  const context = vm.createContext({});
+  vm.runInContext(section('  function syncNavigationStops(', '\n  }\n') + '\n}', context);
+  const element = attributes => {
+    const map = new Map(Object.entries(attributes));
+    return {
+      map, hidden: false, inner: [], matches() { return this.hidden; },
+      hasAttribute: name => map.has(name), getAttribute: name => map.get(name),
+      setAttribute: (name, value) => map.set(name, value), removeAttribute: name => map.delete(name),
+      querySelectorAll(selector) { return this.inner.filter($el => $el.map.has(selector.slice(1, -1))); },
+    };
+  };
+  const $item = element({});
+  const $stop = element({'data-navigation-stop': ''});
+  $item.inner = [$stop];
+  const names = () => [...$stop.map.keys()];
+  context.syncNavigationStops($item);
+  assert.deepEqual(names(), ['data-navigation-stop']);
+  $item.hidden = true;
+  context.syncNavigationStops($item);
+  context.syncNavigationStops($item);
+  assert.deepEqual(names(), ['data-truiter-navigation-stop']);
+  $item.hidden = false;
+  context.syncNavigationStops($item);
+  assert.deepEqual(names(), ['data-navigation-stop']);
+});
+
+test('dialogs with their own URL keep the page behind them', () => {
+  const $main = {isConnected: true};
+  const context = vm.createContext({
+    location: {pathname: '/i/keyboard_shortcuts'}, currentPagePath: '/someone', currentPageUrl: '/someone?a=1', currentPageType: 'Profile',
+    $pageMain: $main, HOME_TIMELINE_TAB_SELECTOR: 'tabs', ROUTED_MODAL_SELECTORS: new Map(), viewerRouter: null,
+    getPageType: () => '', document: {querySelector: selector => selector == 'main' ? $main : null},
+    findRouter: () => ({state: {location: {search: context.search}}}), search: {'@modal': '/i/keyboard_shortcuts'},
+  });
+  vm.runInContext(section('  function isRoutedModalOpen(', '\n  }\n') + '\n}\n' +
+    section('  function getModalBackgroundLocation(', '\n  }\n') + '\n}', context);
+  assert.deepEqual({...context.getModalBackgroundLocation()}, {pathname: '/someone', search: '?a=1'});
+  context.search = {};
+  context.viewerRouter = null;
+  assert.equal(context.getModalBackgroundLocation(), null);
 });
 
 test('script.js and styles.css agree on which pages keep their own layout', () => {

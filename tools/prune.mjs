@@ -275,6 +275,11 @@ while (changed) {
     },
     ReturnStatement(path) {
       if (t.isIdentifier(path.node.argument, {name: 'undefined'})) { path.node.argument = null; changed = true }
+      // Nothing to do at the end of a function
+      let block = path.parentPath
+      if (!path.node.argument && block.isBlockStatement() && block.parentPath.isFunction() && path.key == block.node.body.length - 1) {
+        path.remove(); changed = true
+      }
     },
     BlockStatement(path) {
       let body = path.node.body
@@ -282,13 +287,31 @@ while (changed) {
       if (i === -1) return
       const unreachable = path.get('body').slice(i + 1)
       // Even unreachable statements can introduce hoisted or lexical bindings.
+      const declares = unreachable.some(statement => statement.isDeclaration() && !['let', 'const'].includes(statement.node.kind) || hoists(statement))
       for (const statement of unreachable) {
-        if (statement.isExpressionStatement() || statement.isReturnStatement() || statement.isThrowStatement() ||
+        // Constants can only be used by the code going away with them.
+        if (!declares || statement.isExpressionStatement() || statement.isReturnStatement() || statement.isThrowStatement() ||
             (statement.isTryStatement() || statement.isIfStatement() || statement.isLoop()) && !hoists(statement)) {
           statement.remove()
           changed = true
         }
       }
+    },
+    'OptionalMemberExpression|OptionalCallExpression': {
+      exit(path) {
+        // null?.anything
+        let {node, parentPath} = path
+        let isChained = parentPath.isOptionalMemberExpression({object: node}) || parentPath.isOptionalCallExpression({callee: node})
+        if (isChained) return
+        while (t.isOptionalMemberExpression(node) || t.isOptionalCallExpression(node)) {
+          let inner = node.object || node.callee
+          if (node.optional && t.isNullLiteral(inner)) {
+            path.replaceWith(t.identifier('undefined')); changed = true
+            return
+          }
+          node = inner
+        }
+      },
     },
     EmptyStatement(path) {
       if (path.parentPath.isBlockStatement() || path.parentPath.isProgram()) { path.remove(); changed = true }
@@ -310,9 +333,27 @@ while (changed) {
     Scope(path) {
       for (let binding of Object.values(path.scope.bindings)) {
         let decl = binding.path
-        if (binding.constantViolations.length || !binding.referenced) continue
+        if (!binding.referenced) continue
+        // Variables which are only ever set to the value they start with
+        if (decl.isVariableDeclarator() && (t.isBooleanLiteral(decl.node.init) || t.isNullLiteral(decl.node.init)) && binding.constantViolations.length &&
+            binding.constantViolations.every(v => v.isAssignmentExpression({operator: '='}) && v.parentPath.isExpressionStatement() &&
+              t.isNodesEquivalent(v.node.right, decl.node.init))) {
+          for (let v of binding.constantViolations) v.parentPath.remove()
+          for (let ref of binding.referencePaths) ref.replaceWith(t.cloneNode(decl.node.init))
+          changed = true
+          continue
+        }
+        if (binding.constantViolations.length) continue
         if (decl.isVariableDeclarator() && t.isBooleanLiteral(decl.node.init) && decl.parentPath.node.kind != 'var') {
           for (let ref of binding.referencePaths) { ref.replaceWith(t.booleanLiteral(decl.node.init.value)); changed = true }
+        } else if (decl.isFunctionDeclaration() && !decl.node.async && !decl.node.generator && constantReturn(decl.node)) {
+          let result = constantReturn(decl.node)
+          for (let ref of binding.referencePaths) {
+            let call = ref.parentPath
+            let isRead = node => isPure(node) || t.isMemberExpression(node, {computed: false}) && isRead(node.object)
+            if (!call.isCallExpression({callee: ref.node}) || !call.node.arguments.every(isRead)) continue
+            call.replaceWith(t.cloneNode(result)); changed = true
+          }
         } else if (decl.isFunctionDeclaration() && !decl.node.async && decl.node.body.body.length == 0) {
           for (let ref of binding.referencePaths) {
             let call = ref.parentPath
@@ -336,7 +377,7 @@ while (changed) {
         if (decl.isFunctionDeclaration()) {
           if (binding.constantViolations.length) continue
           decl.remove(); changed = true
-        } else if (decl.isVariableDeclarator() && t.isIdentifier(decl.node.id)) {
+        } else if (decl.isVariableDeclarator() && t.isIdentifier(decl.node.id) && !decl.parentPath.parentPath.isFor()) {
           let init = decl.node.init
           if (init && !isRemovableInit(init)) continue
           if (!binding.constantViolations.every(v => v.isAssignmentExpression() && v.parentPath.isExpressionStatement() && isPure(v.node.right))) continue
@@ -346,7 +387,40 @@ while (changed) {
       }
     },
   })
+  // Drop texts and icons which nothing mentions any more.
+  if (!changed) changed = pruneTables()
   if (rounds > 30) throw new Error('no fixpoint')
+}
+
+// The literal returned by a function which does nothing else.
+function constantReturn(fn) {
+  let [statement, ...rest] = fn.body.body
+  if (rest.length || !t.isReturnStatement(statement)) return null
+  let {argument} = statement
+  return t.isBooleanLiteral(argument) || t.isNullLiteral(argument) ? argument : null
+}
+
+function pruneTables() {
+  let tables = []
+  let mentioned = new Set()
+  traverse.cache.clear()
+  traverse(ast, {
+    VariableDeclarator(path) {
+      let {id, init} = path.node
+      if (!t.isObjectExpression(init) || !['locales', 'Svgs'].includes(id.name)) return
+      tables.push(...(id.name == 'locales' ? init.properties.map(p => p.value) : [init]))
+      path.skip()
+    },
+    StringLiteral(path) { mentioned.add(path.node.value) },
+    MemberExpression(path) { if (!path.node.computed) mentioned.add(path.node.property.name) },
+  })
+  let removed = false
+  for (let table of tables) {
+    let kept = table.properties.filter(p => mentioned.has(p.key.name ?? p.key.value))
+    removed ||= kept.length < table.properties.length
+    table.properties = kept
+  }
+  return removed
 }
 
 function isTestContext(path) {
@@ -362,6 +436,7 @@ function isPure(node) {
 }
 
 function isRemovableInit(init) {
+  if (t.isTemplateLiteral(init)) return init.expressions.every(isRemovableInit)
   if (isConst(init) || t.isFunctionExpression(init) || t.isArrowFunctionExpression(init) || t.isRegExpLiteral(init) ||
       t.isIdentifier(init)) return true
   if (t.isObjectExpression(init)) {

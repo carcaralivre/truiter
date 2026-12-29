@@ -8,11 +8,11 @@ A partir da 3.0, funciona só na interface nova do X. Quem ainda estiver na anti
 
 **Timeline inicial**
 - Abre sempre em "Seguindo", ordenado pelos mais recentes.
-- Esconde os Retweets, o "Ver novos Tweets", o conteúdo sugerido e os avisos no meio da timeline.
+- Esconde os Retweets, os anúncios, o "Ver novos Tweets", o conteúdo sugerido e os avisos no meio da timeline.
 - Conteúdo, mídias e cards em largura total, sem a coluna lateral, em todas as páginas (menos nos resultados de busca, onde ficam os filtros).
 
 **Melhorias**
-- Bloqueio rápido quando o diálogo confirma a mesma conta.
+- Bloqueio sem confirmação: a extensão confirma o diálogo do X, só se for a mesma conta em que você clicou.
 - Esconde citações e respostas de contas bloqueadas e silenciadas.
 - Nas listas, o menu da lista ganha "Desativar/Ativar Retweets" (a preferência global fica salva e é sincronizada entre abas).
 - Na página de citações de um tweet, esconde o tweet citado repetido.
@@ -25,7 +25,7 @@ A partir da 3.0, funciona só na interface nova do X. Quem ainda estiver na anti
 
 **Interface**
 - Fonte normal nos menus suspensos e botões Seguir/Seguindo monocromáticos, sem inversão.
-- Tira o desfoque de conteúdo sensível.
+- Mostra conteúdo sensível sem o aviso e sem o desfoque do X.
 - Esconde a barra lateral, o conteúdo do Explorar, sugestões do "Descobrir" e o botão de escrever tweet.
 - Esconde o botão Compartilhar, o trocador de contas e os itens Seguir, Creator Studio, Business, Anúncios e Criar Espaço.
 - O menu "Mais" dá lugar a Listas e Configurações direto na barra lateral.
@@ -35,6 +35,12 @@ A partir da 3.0, funciona só na interface nova do X. Quem ainda estiver na anti
 **Ainda sem equivalente na interface nova**
 
 O original não tem estas funções para a interface nova, e por isso saíram na 3.0: Twemoji, pular a verificação de idade, a origem do tweet, e esconder "Mais deste autor", "Ver atividade", Vagas, recursos da NFL e o conteúdo sugerido na busca.
+
+## Privacidade
+
+Nada é enviado a quem faz a extensão nem a terceiros. Para mostrar o país de uma conta, a Truiter consulta a API do próprio X com a sessão aberta. A única preferência gravada é a opção de retweets das listas, no próprio navegador.
+
+Extensão independente, sem vínculo com a X Corp. nem com o Control Panel for Twitter.
 
 ## Desenvolvimento
 

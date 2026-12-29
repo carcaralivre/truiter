@@ -45,7 +45,7 @@ const router = {
   navigate({to}) {
     history.pushState({}, '', to);
     render();
-    for (const listener of listeners) listener();
+    queueMicrotask(() => { for (const listener of listeners) listener(); });
     return Promise.resolve();
   },
   subscribe(_event, listener) { listeners.add(listener); return () => listeners.delete(listener); },
@@ -78,7 +78,7 @@ function renderNav() {
 
 function tweet(id, {author = 'someone', social = '', body = 'Tweet ' + id} = {}) {
   const content = `<div>${body}</div><div role="group"><div data-engagement-action="like"><button aria-label="Like"></button></div><div data-engagement-action="share"><button>Share</button></div></div>`;
-  return `<div data-href="/${author}/status/${id}"><article>${social ? `<div><svg data-icon="${social}"></svg></div><article>${content}</article>` : content}</article></div>`;
+  return `<div data-href="/${author}/status/${id}" data-navigation-stop tabindex="0"><article>${social ? `<div><svg data-icon="${social}"></svg></div><article>${content}</article>` : content}</article></div>`;
 }
 const AD = tweet(20, {body: '<a href="https://t.co/x" target="_blank"><div>Ad from example.org</div></a>'});
 const SUGGESTIONS = '<div><div><h2>Who to follow</h2></div><div data-href="/other"><span class="x-avatar"></span></div><a href="/i/connect_people">Show more</a></div>';
@@ -138,6 +138,16 @@ function render() {
   renderNav();
 }
 function navigate(to) { router.navigate({to}); }
+// X shows some dialogs at their own URL, over the page.
+function openRoutedDialog(path) {
+  router.state = {location: {search: {'@modal': path}}};
+  history.pushState({}, '', path);
+  document.title = '(3) ' + document.title;
+}
+function addRetweet(id) {
+  const list = main.querySelector('ul');
+  list.append(el(`<li data-index="${list.children.length}">${tweet(id, {social: 'icon-repost-fill'})}</li>`));
+}
 
 function portal(html) {
   const node = el(`<div data-base-ui-portal><div role="presentation">${html}</div></div>`);

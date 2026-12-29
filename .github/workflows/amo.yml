@@ -19,6 +19,8 @@ concurrency: amo
 
 jobs:
   publish:
+    # Rodando na mão, dá pra escolher outro branch: publica só a main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +32,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: browser-actions/setup-firefox@v1
       - run: npm ci --prefix tools
       # O script.js enviado precisa ser o que as fontes geram.
       - run: |
@@ -39,6 +42,13 @@ jobs:
           npm test --prefix tools
           npm run typecheck --prefix tools
           sh tools/release.sh lint
+      # Os mesmos testes do checks.yml, no pacote que vai ser enviado.
+      - run: |
+          sh tools/release.sh build
+          sh tools/fontes.sh
+          python3 tests/artifacts.py
+          python3 -m pip install -r tests/requirements.txt
+          python3 tests/firefox.py
       # --approval-timeout=0: envia e termina, sem esperar a revisão do AMO.
       - run: |
           fontes=$(sh tools/fontes.sh)

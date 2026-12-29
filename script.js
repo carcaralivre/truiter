@@ -8,133 +8,53 @@ void function() {
 const locales = {
   en: {
     ACCOUNT_BASED_IN: 'Account based in {country}',
-    ADD_ANOTHER_TWEET: 'Add another Tweet',
-    ADD_MUTED_WORD: 'Add muted word',
     AD_FROM: 'Ad from {url}',
-    EMBED_TWEET: 'Embed Tweet',
     FOLLOWING_USER: 'Following @{screenName}',
     FOLLOW_BACK_USER: 'Follow back @{screenName}',
     FOLLOW_USER: 'Follow @{screenName}',
-    GROK_ACTIONS: 'Grok actions',
     HOME: 'Home',
-    LIKES: 'Likes',
     LIKE_COUNT: '{formattedCount} {count, plural, one {Like} other {Likes}}',
-    LIVE_ON_X: 'Live on X',
     MEDIA_VIEWER: 'Media Viewer',
-    MUTE_THIS_CONVERSATION: 'Mute this conversation',
-    NEW_TWEET: 'New Tweet',
     POST: 'Post',
-    POST_ALL: 'Post all',
-    POST_TITLE: '{name} on X: "{text}"',
     POST_UNAVAILABLE: 'This post is unavailable.',
-    PROFILE_SUMMARY: 'Profile Summary',
-    QUOTE: 'Quote',
-    QUOTES: 'Quotes',
     QUOTE_COUNT: '{formattedCount} {count, plural, one {quote} other {quotes}}',
     QUOTE_TWEET: 'Quote Tweet',
-    QUOTE_TWEETS: 'Quote Tweets',
-    QUOTE_TWEET_COUNT: '{formattedCount} {count, plural, one {Quote Tweet} other {Quote Tweets}}',
     RECENT: 'Recent',
-    REPORT_TWEET: 'Report Tweet',
-    REPOST: 'Repost',
-    REPOSTS: 'Reposts',
     REPOST_COUNT: '{formattedCount} {count, plural, one {repost} other {reposts}}',
     RETWEET: 'Retweet',
-    RETWEETS: 'Retweets',
-    RETWEET_COUNT: '{formattedCount} {count, plural, one {Retweet} other {Retweets}}',
-    SHARED: 'Shared',
-    SHARED_TWEETS: 'Shared Tweets',
     SHOW: 'Show',
-    SHOW_MORE_REPLIES: 'Show more replies',
-    SHOW_TWEETS: '{count, plural, one {Show # Tweet} other {Show # Tweets}}',
-    SORT_BY: 'Sort by',
-    SORT_REPLIES: 'Sort replies',
-    TURN_OFF_QUOTE_TWEETS: 'Turn off Quote Tweets',
     TURN_OFF_RETWEETS: 'Turn off Retweets',
     TURN_ON_RETWEETS: 'Turn on Retweets',
     TWEET: 'Tweet',
     TWEETED: 'Tweeted',
-    TWEETS: 'Tweets',
-    TWEET_ALL: 'Tweet all',
-    TWEET_ANALYTICS: 'Tweet Analytics',
-    TWEET_COUNT: '{formattedCount} {count, plural, one {Tweet} other {Tweets}}',
-    TWEET_INTERACTIONS: 'Tweet interactions',
-    TWEET_NOUN: 'Tweet',
-    TWEET_SENT: 'Your Tweet was sent.',
-    TWEET_TITLE: '{name} on Twitter: "{text}"',
-    TWEET_YOUR_REPLY: 'Tweet your reply',
     TWITTER: 'Twitter',
-    UNDO_RETWEET: 'Undo Retweet',
     UNFOLLOW_USER: 'Unfollow @{screenName}',
-    UNSENT_TWEETS: 'Unsent Tweets',
-    USER_RETWEETED: '{name} Retweeted',
-    VIEW: 'View',
-    VIEW_TWEET_ANALYTICS: 'View Tweet analytics',
-    YOU_RETWEETED: 'You Retweeted',
+    VIEW: 'View'
   },
 
   pt: {
     ACCOUNT_BASED_IN: 'Conta com sede em {country}',
-    ADD_ANOTHER_TWEET: 'Adicionar outro Tweet',
-    ADD_MUTED_WORD: 'Adicionar palavra silenciada',
     AD_FROM: 'Anúncio de {url}',
-    EMBED_TWEET: 'Incorporar Tweet',
     FOLLOWING_USER: 'Seguindo @{screenName}',
     FOLLOW_BACK_USER: 'Seguir de volta @{screenName}',
     FOLLOW_USER: 'Seguir @{screenName}',
-    GROK_ACTIONS: 'Ações do Grok',
-    HOME: 'Página Inicial',
-    LIKES: 'Curtidas',
+    HOME: 'Página inicial',
     LIKE_COUNT: '{formattedCount} {count, plural, one {curtida} many {curtidas} other {curtidas}}',
-    LIVE_ON_X: 'Ao vivo no X',
     MEDIA_VIEWER: 'Visualizador de mídia',
-    MUTE_THIS_CONVERSATION: 'Silenciar esta conversa',
-    NEW_TWEET: 'Novo Tweet',
     POST: 'Postar',
-    POST_ALL: 'Postar tudo',
-    POST_TITLE: '{name} no X: "{text}"',
     POST_UNAVAILABLE: 'Este post está indisponível.',
-    PROFILE_SUMMARY: 'Resumo do perfil',
-    QUOTE: 'Comentar',
-    QUOTES: 'Comentários',
-    QUOTE_COUNT: '{formattedCount} {count, plural, one {comentar} other {comentar}}',
+    QUOTE_COUNT: '{formattedCount} {count, plural, one {comentário} other {comentários}}',
+    REPOST_COUNT: '{formattedCount} {count, plural, one {Retweet} other {Retweets}}',
     QUOTE_TWEET: 'Comentar o Tweet',
-    QUOTE_TWEETS: 'Tweets com comentário',
-    QUOTE_TWEET_COUNT:
-      '{formattedCount} {count, plural, one {Tweet com comentário} many {Tweets com comentário} other {Tweets com comentário}}',
     RECENT: 'Recente',
-    REPORT_TWEET: 'Denunciar Tweet',
-    REPOST: 'Repostar',
     RETWEET: 'Retweetar',
-    RETWEET_COUNT:
-      '{formattedCount} {count, plural, one {Retweet} many {Retweets} other {Retweets}}',
-    SHARED: 'Compartilhado',
-    SHARED_TWEETS: 'Tweets Compartilhados',
     SHOW: 'Mostrar',
-    SHOW_MORE_REPLIES: 'Mostrar mais respostas',
-    SHOW_TWEETS:
-      '{count, plural, one {Mostrar # Tweet} many {Mostrar # Tweets} other {Mostrar # Tweets}}',
-    SORT_BY: 'Classificar por',
-    SORT_REPLIES: 'Ordenar respostas',
-    TURN_OFF_QUOTE_TWEETS: 'Desativar Tweets com comentário',
     TURN_OFF_RETWEETS: 'Desativar Retweets',
     TURN_ON_RETWEETS: 'Ativar Retweets',
     TWEET: 'Tweetar',
     TWEETED: 'Tweetou',
-    TWEET_ALL: 'Tweetar tudo',
-    TWEET_ANALYTICS: 'Estatísticas do Tweet',
-    TWEET_COUNT: '{formattedCount} {count, plural, one {Tweet} many {Tweets} other {Tweets}}',
-    TWEET_INTERACTIONS: 'Interações com Tweet',
-    TWEET_SENT: 'Seu Tweet foi enviado.',
-    TWEET_TITLE: '{name} no Twitter: "{text}"',
-    TWEET_YOUR_REPLY: 'Tweetar sua resposta',
-    UNDO_RETWEET: 'Desfazer Retweet',
     UNFOLLOW_USER: 'Deixar de seguir @{screenName}',
-    UNSENT_TWEETS: 'Tweets não enviados',
-    USER_RETWEETED: '{name} Retweetou',
-    VIEW: 'Ver',
-    VIEW_TWEET_ANALYTICS: 'Ver estatísticas do Tweet',
-    YOU_RETWEETED: 'Você retweetou',
+    VIEW: 'Ver'
   }
 }
 
@@ -203,17 +123,8 @@ function parseCountTemplate(template) {
 /** @enum {string} */
 const Svgs = {
   TWITTER_BLUE_LOGO_PATH: 'M16.5 3H2v18h15c3.038 0 5.5-2.46 5.5-5.5 0-1.4-.524-2.68-1.385-3.65-.08-.09-.089-.22-.023-.32.574-.87.908-1.91.908-3.03C22 5.46 19.538 3 16.5 3zm-.796 5.99c.457-.05.892-.17 1.296-.35-.302.45-.684.84-1.125 1.15.004.1.006.19.006.29 0 2.94-2.269 6.32-6.421 6.32-1.274 0-2.46-.37-3.459-1 .177.02.357.03.539.03 1.057 0 2.03-.35 2.803-.95-.988-.02-1.821-.66-2.109-1.54.138.03.28.04.425.04.206 0 .405-.03.595-.08-1.033-.2-1.811-1.1-1.811-2.18v-.03c.305.17.652.27 1.023.28-.606-.4-1.004-1.08-1.004-1.85 0-.4.111-.78.305-1.11 1.113 1.34 2.775 2.22 4.652 2.32-.038-.17-.058-.33-.058-.51 0-1.23 1.01-2.22 2.256-2.22.649 0 1.235.27 1.647.7.514-.1.997-.28 1.433-.54-.168.52-.526.96-.992 1.23z',
-  MUTE: '<g><path d="M18 6.59V1.2L8.71 7H5.5C4.12 7 3 8.12 3 9.5v5C3 15.88 4.12 17 5.5 17h2.09l-2.3 2.29 1.42 1.42 15.5-15.5-1.42-1.42L18 6.59zm-8 8V8.55l6-3.75v3.79l-6 6zM5 9.5c0-.28.22-.5.5-.5H8v6H5.5c-.28 0-.5-.22-.5-.5v-5zm6.5 9.24l1.45-1.45L16 19.2V14l2 .02v8.78l-6.5-4.06z"></path></g>',
-  PROMOTED_PATH: 'M19.498 3h-15c-1.381 0-2.5 1.12-2.5 2.5v13c0 1.38 1.119 2.5 2.5 2.5h15c1.381 0 2.5-1.12 2.5-2.5v-13c0-1.38-1.119-2.5-2.5-2.5zm-3.502 12h-2v-3.59l-5.293 5.3-1.414-1.42L12.581 10H8.996V8h7v7z',
   RETWEET: '<g><path d="M4.5 3.88l4.432 4.14-1.364 1.46L5.5 7.55V16c0 1.1.896 2 2 2H13v2H7.5c-2.209 0-4-1.79-4-4V7.55L1.432 9.48.068 8.02 4.5 3.88zM16.5 6H11V4h5.5c2.209 0 4 1.79 4 4v8.45l2.068-1.93 1.364 1.46-4.432 4.14-4.432-4.14 1.364-1.46 2.068 1.93V8c0-1.1-.896-2-2-2z"></path></g>',
-  RETWEETS_OFF: '<g><path d="M3.707 21.707l18-18-1.414-1.414-2.088 2.088C17.688 4.137 17.11 4 16.5 4H11v2h5.5c.028 0 .056 0 .084.002l-10.88 10.88c-.131-.266-.204-.565-.204-.882V7.551l2.068 1.93 1.365-1.462L4.5 3.882.068 8.019l1.365 1.462 2.068-1.93V16c0 .871.278 1.677.751 2.334l-1.959 1.959 1.414 1.414zM18.5 9h2v7.449l2.068-1.93 1.365 1.462-4.433 4.137-4.432-4.137 1.365-1.462 2.067 1.93V9zm-8.964 9l-2 2H13v-2H9.536z"></path></g>',
-  TWITTER_FEATHER_PLUS_PATH: 'M23 3c-6.62-.1-10.38 2.421-13.05 6.03C7.29 12.61 6 17.331 6 22h2c0-1.007.07-2.012.19-3H12c4.1 0 7.48-3.082 7.94-7.054C22.79 10.147 23.17 6.359 23 3zm-7 8h-1.5v2H16c.63-.016 1.2-.08 1.72-.188C16.95 15.24 14.68 17 12 17H8.55c.57-2.512 1.57-4.851 3-6.78 2.16-2.912 5.29-4.911 9.45-5.187C20.95 8.079 19.9 11 16 11zM4 9V6H1V4h3V1h2v3h3v2H6v3H4z',
-  TWITTER_HOME_ACTIVE_PATH: 'M12 1.696L.622 8.807l1.06 1.696L3 9.679V19.5C3 20.881 4.119 22 5.5 22h13c1.381 0 2.5-1.119 2.5-2.5V9.679l1.318.824 1.06-1.696L12 1.696zM12 16.5c-1.933 0-3.5-1.567-3.5-3.5s1.567-3.5 3.5-3.5 3.5 1.567 3.5 3.5-1.567 3.5-3.5 3.5z',
-  TWITTER_HOME_INACTIVE_PATH: 'M12 9c-2.209 0-4 1.791-4 4s1.791 4 4 4 4-1.791 4-4-1.791-4-4-4zm0 6c-1.105 0-2-.895-2-2s.895-2 2-2 2 .895 2 2-.895 2-2 2zm0-13.304L.622 8.807l1.06 1.696L3 9.679V19.5C3 20.881 4.119 22 5.5 22h13c1.381 0 2.5-1.119 2.5-2.5V9.679l1.318.824 1.06-1.696L12 1.696zM19 19.5c0 .276-.224.5-.5.5h-13c-.276 0-.5-.224-.5-.5V8.429l7-4.375 7 4.375V19.5z',
-  TWITTER_LOGO_PATH: 'M23.643 4.937c-.835.37-1.732.62-2.675.733.962-.576 1.7-1.49 2.048-2.578-.9.534-1.897.922-2.958 1.13-.85-.904-2.06-1.47-3.4-1.47-2.572 0-4.658 2.086-4.658 4.66 0 .364.042.718.12 1.06-3.873-.195-7.304-2.05-9.602-4.868-.4.69-.63 1.49-.63 2.342 0 1.616.823 3.043 2.072 3.878-.764-.025-1.482-.234-2.11-.583v.06c0 2.257 1.605 4.14 3.737 4.568-.392.106-.803.162-1.227.162-.3 0-.593-.028-.877-.082.593 1.85 2.313 3.198 4.352 3.234-1.595 1.25-3.604 1.995-5.786 1.995-.376 0-.747-.022-1.112-.065 2.062 1.323 4.51 2.093 7.14 2.093 8.57 0 13.255-7.098 13.255-13.254 0-.2-.005-.402-.014-.602.91-.658 1.7-1.477 2.323-2.41z',
-  X_HOME_ACTIVE_PATH: 'M10.059 2.593c1.175-.784 2.707-.784 3.882 0l6.5 4.333C21.415 7.575 22 8.668 22 9.838V18.5c0 1.933-1.567 3.5-3.5 3.5h-4.25v-5.25c0-1.243-1.007-2.25-2.25-2.25s-2.25 1.007-2.25 2.25V22H5.5C3.567 22 2 20.433 2 18.5V9.838c0-1.17.585-2.263 1.559-2.912l6.5-4.333z',
-  X_HOME_INACTIVE_PATH: 'M20 9.838c0-.502-.25-.97-.668-1.248l-6.5-4.333c-.504-.336-1.16-.336-1.664 0l-6.5 4.333C4.251 8.868 4 9.336 4 9.838V18.5c0 .828.672 1.5 1.5 1.5h3v-3.5c0-1.933 1.567-3.5 3.5-3.5s3.5 1.567 3.5 3.5V20h3c.828 0 1.5-.672 1.5-1.5V9.838zm2 8.662c0 1.933-1.567 3.5-3.5 3.5h-5v-5.5c0-.829-.672-1.5-1.5-1.5s-1.5.671-1.5 1.5V22h-5C3.567 22 2 20.433 2 18.5V9.838c0-1.17.585-2.263 1.559-2.912l6.5-4.333c1.175-.784 2.707-.784 3.882 0l6.5 4.333C21.415 7.575 22 8.668 22 9.838V18.5z',
-  PLUS_PATH: 'M10.938 4.5H9.9c-1.136 0-1.929 0-2.546.05-.605.05-.953.143-1.216.277-.564.288-1.023.747-1.31 1.31-.135.264-.228.612-.277 1.218C4.5 7.97 4.5 8.765 4.5 9.9v4.2c0 1.136 0 1.929.05 2.546.05.605.143.953.277 1.216.288.565.747 1.023 1.31 1.31.264.135.612.228 1.217.277.617.05 1.41.051 2.546.051h4.2c1.136 0 1.929 0 2.545-.05.606-.05.954-.143 1.217-.277.565-.288 1.023-.746 1.31-1.31.135-.264.228-.612.277-1.217.05-.617.051-1.41.051-2.546v-1.037h2V14.1c0 1.103.001 1.992-.058 2.709-.06.728-.185 1.368-.487 1.96-.48.941-1.245 1.707-2.185 2.186-.593.302-1.233.428-1.961.488-.718.058-1.606.057-2.71.057H9.9c-1.103 0-1.991.001-2.709-.058-.728-.06-1.368-.185-1.96-.487-.941-.48-1.707-1.245-2.186-2.185-.302-.593-.428-1.233-.487-1.961-.059-.718-.058-1.606-.058-2.71V9.9c0-1.103-.001-1.991.058-2.709.06-.728.185-1.368.487-1.96.48-.941 1.245-1.707 2.185-2.186.593-.302 1.233-.428 1.961-.487.718-.059 1.606-.058 2.71-.058h1.037v2z',
+  RETWEETS_OFF: '<g><path d="M3.707 21.707l18-18-1.414-1.414-2.088 2.088C17.688 4.137 17.11 4 16.5 4H11v2h5.5c.028 0 .056 0 .084.002l-10.88 10.88c-.131-.266-.204-.565-.204-.882V7.551l2.068 1.93 1.365-1.462L4.5 3.882.068 8.019l1.365 1.462 2.068-1.93V16c0 .871.278 1.677.751 2.334l-1.959 1.959 1.414 1.414zM18.5 9h2v7.449l2.068-1.93 1.365 1.462-4.433 4.137-4.432-4.137 1.365-1.462 2.067 1.93V9zm-8.964 9l-2 2H13v-2H9.536z"></path></g>'
 };
 
 //#endregion
@@ -488,81 +399,6 @@ function s(n, singular = '', plural = 's') {
   return n == 1 ? singular : plural
 }
 
-/** @param {import("./types").XTheme} theme */
-function getEmbeddedThemeRules(theme, highContrast = false) {
-  let selector = `:is([data-xchat-root], [data-xchat-portal], [data-xcalls-root], [data-xcalls-portal])[data-theme="${theme.mode}"]`
-  let tokens = {...theme.embedTokens, ...(highContrast ? theme.embedHighContrastTokens : {})}
-  return getThemeRules(selector, theme, highContrast) + getThemeTokenRules(selector, tokens)
-}
-
-/** @param {import("./types").XTheme} theme */
-function getThemeRules(selector, theme, highContrast = false) {
-  let hover = `color-mix(in srgb, var(--x-fg-primary) ${theme.mode == 'light' ? 4 : 8}%, transparent)`
-  let tokens = {
-    '--x-btn-ghost-hover': hover,
-    '--x-btn-ghost-pressed': 'color-mix(in srgb, var(--x-fg-primary) 15%, transparent)',
-    '--x-hover-subtle': hover,
-    '--x-hover-faint': 'color-mix(in srgb, var(--x-fg-primary) 3%, transparent)',
-    ...theme.tokens,
-    ...(highContrast ? theme.highContrastTokens : {}),
-  }
-  let rgb = tokens['--x-bg-primary'].slice(1).match(/.{2}/g).map(channel => parseInt(channel, 16)).join(' ')
-  for (let alpha of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 40, 50, 60, 70, 80, 85, 90, 95, 100]) {
-    tokens[`--x-bg-alpha-${String(alpha).padStart(2, '0')}`] = `rgb(${rgb} / ${alpha / 100})`
-  }
-  return getThemeTokenRules(selector, tokens)
-}
-
-/** @param {Record<string, string>} tokens */
-function getThemeTokenRules(selector, tokens) {
-  return `${selector} { ${Object.entries(tokens).map(([name, value]) => `${name}: ${value} !important;`).join('\n')} }`
-}
-//#endregion
-
-//#region Requests
-const getAccountLocation = (() => {
-  let cache = new Map()
-  /**
-   * @param {string} screenName
-   * @param {'rweb' | 'xweb'} site
-   */
-  return function getAccountLocation(screenName, site = 'rweb') {
-    if (!/^[a-zA-Z\d_]{1,20}$/.test(screenName)) return Promise.resolve(null)
-    let key = `${site}:${screenName.toLowerCase()}`
-    let existing = cache.get(key)
-    if (existing && Date.now() - existing.created < 300000) return existing.promise
-    let promise = (async () => {
-      try {
-        let csrfToken = (document.cookie || '').split(';').map(c => c.trim()).find(c => c.startsWith('ct0='))?.slice(4)
-        if (!csrfToken) return null
-        let variables = site == 'xweb'
-          ? {screenName, __relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider: true}
-          : {screenName}
-        let endpoint = site == 'xweb'
-          ? 'https://api.x.com/graphql/bRnrA7UOXQ6H9sQwe9202Q/AboutAccountQuery'
-          : '/i/api/graphql/XRqGa7EeokUU5kppkh13EA/AboutAccountQuery'
-        let response = await fetch(`${endpoint}?variables=${encodeURIComponent(JSON.stringify(variables))}`, {
-          credentials: 'include',
-          headers: {
-            'authorization': 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA',
-            'content-type': 'application/json',
-            'x-twitter-active-user': 'yes',
-            'x-twitter-auth-type': 'OAuth2Session',
-            'x-twitter-client-language': lang,
-            'x-csrf-token': csrfToken,
-          },
-        })
-        if (!response.ok) return null
-        return (await response.json()).data?.user_result_by_screen_name?.result?.about_profile || null
-      } catch (e) {
-        return null;
-      }
-    })()
-    cache.set(key, {created: Date.now(), promise})
-    return promise
-  };
-})()
-
 /** @param {string} url */
 function isFollowingTimelineRequest(url) {
   try {
@@ -693,24 +529,77 @@ async function watchListRetweets() {
 watchListRetweets()
 //#endregion
 
+//#region Account location
+// Replaces upstream's version: it asks X to stop for a while when X says there
+// have been too many requests, and knows more than one id for the query.
+const getAccountLocation = (() => {
+  // The id X's own code uses changes with its releases; older ones tend to last
+  let queryIds = ['ysRHzREnu4E91WyHK0TzZw', 'bRnrA7UOXQ6H9sQwe9202Q']
+  let cache = new Map()
+  let pausedUntil = 0
+
+  /** @param {string} screenName */
+  async function request(screenName) {
+    let csrfToken = (document.cookie || '').split(';').map(c => c.trim()).find(c => c.startsWith('ct0='))?.slice(4)
+    if (!csrfToken) return null
+    let variables = encodeURIComponent(JSON.stringify({
+      screenName, __relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider: true,
+    }))
+    for (let id of queryIds) {
+      let response = await fetch(`https://api.x.com/graphql/${id}/AboutAccountQuery?variables=${variables}`, {
+        credentials: 'include',
+        headers: {
+          // The public token of X's web app, the same for everyone
+          'authorization': 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA',
+          'content-type': 'application/json',
+          'x-twitter-active-user': 'yes',
+          'x-twitter-auth-type': 'OAuth2Session',
+          'x-twitter-client-language': lang,
+          'x-csrf-token': csrfToken,
+        },
+      })
+      if (response.status == 429) {
+        let reset = Number(response.headers.get('x-rate-limit-reset')) * 1000
+        pausedUntil = reset > Date.now() ? reset : Date.now() + 15 * 60 * 1000
+        return null
+      }
+      if (response.ok) {
+        queryIds = [id]
+        return (await response.json()).data?.user_result_by_screen_name?.result?.about_profile || null
+      }
+      // An unknown query
+      if (response.status != 400 && response.status != 404) return null
+    }
+    return null
+  }
+
+  /** @param {string} screenName */
+  return function getAccountLocation(screenName) {
+    if (!/^[a-zA-Z\d_]{1,20}$/.test(screenName)) return Promise.resolve(null)
+    let now = Date.now()
+    for (let [key, {created}] of cache) {
+      if (now - created < 300000) break
+      cache.delete(key)
+    }
+    let key = screenName.toLowerCase()
+    let existing = cache.get(key)
+    if (existing) return existing.promise
+    if (now < pausedUntil) return Promise.resolve(null)
+    let promise = request(screenName).catch(() => null)
+    cache.set(key, {created: now, promise})
+    return promise
+  }
+})()
+//#endregion
+
 //#region xweb
 const xweb = function() {
   const CAROUSEL_SELECTOR = ':is([class~="group/carousel"], [class~="group/slides"])';
-  const COMPOSER_SELECTOR = '[data-media-upload-dropzone] form'
-  const COMPOSER_MODAL_SELECTOR = `[data-slot="xds-modal-surface"]:has(${COMPOSER_SELECTOR})`
-  const COMPOSER_SUBMIT_BUTTON_SELECTOR = `${COMPOSER_SELECTOR} button.bg-btn-primary`
-  const COMPOSER_TOOLBAR_SELECTOR = `${COMPOSER_SELECTOR} div:has(> [data-truncated-list], > ${CAROUSEL_SELECTOR})`
-  const COMPOSE_BUTTON_SELECTOR = ':is(#sidebar-compose-post, button[data-compose-fab="true"])'
-  const COMPOSE_ICON_SELECTOR = `${COMPOSE_BUTTON_SELECTOR} svg:is([data-icon="icon-edit-plus"], [data-icon="icon-new-chat"])`
   const DESKTOP_NAV_CONTAINER_SELECTOR = '[data-app-frame-nav]'
-  const EMBED_ACCENT_TOKENS = ['--x-fg-brand', '--x-fg-on-brand', '--x-btn-brand', '--x-btn-brand-hover', '--x-btn-brand-pressed']
   const FOCUSED_TWEET_SELECTOR = ':is([data-navigation-stop][tabindex="-1"], [data-cpft-focused-tweet]):has(> article)'
   const HOME_TIMELINE_TAB_SELECTOR = 'main [role="tab"][data-pinned-timeline]'
   const MEDIA_VIEWER_SELECTOR = () => `[role="dialog"][data-slot="xds-modal-surface"][aria-label=${JSON.stringify(getString('MEDIA_VIEWER'))}]`
-  const MOBILE_NAV_SELECTOR = 'nav:has(> div > a[href="/home"], > div svg:is([data-icon="icon-home"], [data-icon="icon-home-fill"]))'
-  const HOME_ICON_SELECTOR = `:is(nav:has(> a[href="/home"]) a[href="/home"], ${MOBILE_NAV_SELECTOR} > div > :is(a, button)) svg`
   const SETTINGS_MODAL_SELECTOR = '[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"]:has(nav a[href="/settings/account"])'
-  const TAB_UNDERLINE_SELECTOR = '[role="tab"] > span[class~="h-[3px]"]'
   const TWEET_ENGAGEMENT_PATH_RE = /^(\/[a-zA-Z\d_]{1,20}\/status\/\d+)\/(quotes|retweets|reposts|likes)\/?$/
 
   //#region Routes
@@ -755,10 +644,8 @@ const xweb = function() {
   let $pageMain = null
   let currentPageType = ''
   let currentPageUrl = ''
-  let refreshHomeTimeline = null
   let requestedFollowing = null
   let selectedHomeTab = ''
-  let separatedTweetsTimelineSelected = false
   let userSortedFollowing = false
   let viewerRouter = null
   let wasForYouTabSelected = false
@@ -928,8 +815,9 @@ const xweb = function() {
 
   //#region Page functions
   function getModalBackgroundLocation() {
-    let selector = ROUTED_MODAL_SELECTORS.get(getPageType(location.pathname, ''))?.()
-    if (!selector || !document.querySelector(selector)) return null
+    let type = getPageType(location.pathname, '')
+    let selector = ROUTED_MODAL_SELECTORS.get(type)?.()
+    if (!(selector && document.querySelector(selector)) && !((selector || !type) && isRoutedModalOpen())) return null
     // Identify Home by its tabs
     if (document.querySelector(HOME_TIMELINE_TAB_SELECTOR)) return {pathname: '/home', search: ''}
     if (currentPagePath && !ROUTED_MODAL_SELECTORS.has(currentPageType) && $pageMain?.isConnected &&
@@ -955,24 +843,15 @@ const xweb = function() {
     return getModalBackgroundLocation() || {pathname: location.pathname, search: location.search}
   }
 
-  function getSeparatedTweetsTimelineTitle() {
-    return getString('REPOSTS');
-  }
-
-  function hasSeparatedTweetsTimeline() {
-    return false;
-  }
-
-  function isOnSeparatedTweetsTimeline() {
-    return currentPageType == 'HomeTimeline' && separatedTweetsTimelineSelected && hasSeparatedTweetsTimeline()
-  }
-
   function processCurrentPage() {
     if (!currentPagePath || !document.body) return
     disconnectObservers(pageObservers, 'page')
     $pageMain = document.querySelector('main')
     let type = getPageType(currentPagePath, currentPage)
-    if (currentPageType && currentPageType != type) document.body.classList.remove(currentPageType)
+    for (let previous of [initialPageType, currentPageType]) {
+      if (previous && previous != type) document.body.classList.remove(previous)
+    }
+    initialPageType = ''
     if (type) document.body.classList.add(type)
     currentPageType = type
     if (type != 'Tweet' && !MEDIA_VIEWER_PAGE_TYPES.has(getPageType(location.pathname, ''))) {
@@ -981,7 +860,6 @@ const xweb = function() {
     configureCss.refreshPremium()
     if (configureRedirects()) return
     if (type == 'PremiumSignup') dismissPremiumSignupModal()
-    if (type == 'Chat' || type == 'Calls') observeEmbeddedTheme(type)
 
     if (type == 'QuoteTweets' || type == 'TweetEngagement') {
       tweakTweetEngagementPage()
@@ -1027,17 +905,9 @@ const xweb = function() {
     lastUrlPath = ''
     requestedFollowing = null
     selectedHomeTab = ''
-    separatedTweetsTimelineSelected = false
     wasForYouTabSelected = false
     viewerRouter = null
     replySortTweetId = ''
-  }
-
-  /** @param {boolean} separated */
-  function selectHomeTimeline(separated) {
-    if (separatedTweetsTimelineSelected == separated) return
-    separatedTweetsTimelineSelected = separated
-    refreshHomeTimeline?.()
   }
 
   /**
@@ -1337,51 +1207,6 @@ const xweb = function() {
     }
   }
 
-  /** @param {'Chat' | 'Calls'} type */
-  async function observeEmbeddedTheme(type) {
-    let $main = /** @type {HTMLElement} */ (document.querySelector('main'))
-    if (!$main) return
-    let path = currentPagePath
-    let $container = await getElement(':scope > div', {
-      context: $main, name: `${type} embed container`, observers: pageObservers,
-      mutationObserverOptions: {childList: true},
-    })
-    if (!$container || currentPagePath != path) return
-    let rootSelector = type == 'Chat' ? '[data-xchat-root]' : '[data-xcalls-root]'
-    let $host = null
-    let $style = null
-    let rafId = null
-    function clear() {
-      if (rafId != null) cancelAnimationFrame(rafId)
-      rafId = null
-      if ($style) observeTheme.removeEmbed($style)
-      $style = null
-      $host = null
-    }
-    function attach() {
-      if (!$container.isConnected || currentPagePath != path) {
-        clear()
-        return
-      }
-      let $nextHost = Array.from($container.children).find($child => $child.shadowRoot?.querySelector(rootSelector))
-      if ($nextHost && $nextHost == $host) return
-      clear()
-      $host = $nextHost
-      if (!$host) {
-        // Shadow attachment and the embed's first render don't mutate page DOM
-        rafId = requestAnimationFrame(attach)
-        return
-      }
-      $style = document.createElement('style')
-      observeTheme.addEmbed($style)
-      $host.shadowRoot.appendChild($style)
-      log(`${type} embed theme attached`)
-    }
-    observeElement($container, attach, {
-      name: `${type} embed host`, observers: pageObservers, leading: true, logElement: true,
-      onDisconnect: clear,
-    })
-  }
 
 
   function observeLayout() {
@@ -1563,81 +1388,12 @@ const xweb = function() {
     return observePortals
   })()
 
-  /** Browser chrome and embed activation follow the native root theme */
-  const observeTheme = (() => {
-    let name = 'theme'
-    /** @type {Map<Element, {original: string, replacement: string}>} */
-    let originals = new Map()
-    /** @type {Set<HTMLStyleElement>} */
-    let embedStyles = new Set()
-
-    function updateEmbeds() {
-      let theme = getConfiguredTheme(document.documentElement.getAttribute?.('data-theme'))
-      for (let $style of embedStyles) {
-        $style.media = 'all'
-        $style.textContent = getEmbeddedAccentRules() +
-          getFontSizeRules(':host, [data-theme], .light-theme, .dark-theme') +
-          (theme ? getEmbeddedThemeRules(theme, document.documentElement.getAttribute?.('data-high-contrast') == 'true') : '') +
-          ('')
-      }
-    }
-
-    function restoreMeta() {
-      for (let [$meta, {original, replacement}] of originals) {
-        if ($meta.getAttribute('content') == replacement) $meta.setAttribute('content', original)
-      }
-      originals.clear()
-    }
-
-    function observeTheme() {
-      globalObservers.get(name)?.disconnect()
-      let observer = observeElement(document.documentElement, update, name, {
-        attributes: true,
-        attributeFilter: ['data-theme', 'data-high-contrast'],
-      })
-      function update() {
-        observer.disconnect()
-        restoreMeta()
-        let theme = getConfiguredTheme(document.documentElement.getAttribute?.('data-theme'))
-        for (let $meta of document.querySelectorAll('meta[name="theme-color"]')) {
-          let content = $meta.getAttribute('content')
-          let nativeColour = theme?.mode == 'dark' ? /^#(?:000000|050505)$/i : /^#(?:fff|ffffff)$/i
-          if (theme && nativeColour.test(content)) {
-            let replacement = theme.tokens['--x-bg-primary']
-            originals.set($meta, {original: content, replacement})
-            $meta.setAttribute('content', replacement)
-          }
-          observer.observe($meta, {attributes: true, attributeFilter: ['content']})
-        }
-        observer.observe(document.documentElement, {
-          attributes: true,
-          attributeFilter: ['data-theme', 'data-high-contrast'],
-        })
-        if (document.head) observer.observe(document.head, {childList: true})
-        updateEmbeds()
-      }
-      globalObservers.set(name, {name, disconnect() {
-        observer.disconnect()
-        restoreMeta()
-        globalObservers.delete(name)
-        updateEmbeds()
-      }})
-      update()
-    }
-    observeTheme.addEmbed = ($style) => { embedStyles.add($style); updateEmbeds() }
-    observeTheme.removeEmbed = ($style) => { embedStyles.delete($style); $style.remove() }
-    return observeTheme
-  })()
 
   function observePageChanges() {
     // Home links include both the desktop logo/navigation and mobile bottom nav
     function onHomeClick(event) {
       if (event.button != 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       if (!event.target?.closest?.('a[href="/home"]')) return
-      if (separatedTweetsTimelineSelected) {
-        if (/^\/home\/?$/.test(location.pathname)) selectHomeTimeline(false)
-        else separatedTweetsTimelineSelected = false
-      }
     }
     document.addEventListener('click', onHomeClick, true)
     globalObservers.set('Home navigation', {
@@ -1694,25 +1450,6 @@ const xweb = function() {
     globalObservers.set(name, {name, disconnect: () => observer.disconnect()})
     update()
   }
-  //#endregion
-
-  //#region CSS
-  /** @param {string} selector */
-  function getFontSizeRules(selector) {
-    let scale = {xSmall: '0.9', small: '0.95', large: '1.1', xLarge: '1.2'}['default']
-    return scale ? getThemeTokenRules(selector, {'--x-font-scale': scale}) : ''
-  }
-
-  /** @returns {import("./types").XTheme | null} */
-  function getConfiguredTheme(mode) {
-    return null
-  }
-
-  function getEmbeddedAccentRules() {
-    return getThemeTokenRules(':host, [data-theme], .light-theme, .dark-theme',
-      Object.fromEntries(EMBED_ACCENT_TOKENS.map(token =>
-        [token, `var(--cpft-embed-${token.slice(4)})`])))
-  }
 
   /** @param {boolean} following */
   function getFollowButtonSelector(following) {
@@ -1735,22 +1472,6 @@ const xweb = function() {
     return `:is(${selectors.join(', ')})`
   }
 
-  function getPageAccentRules() {
-    // Resolve the app accent here so embed defaults cannot turn it blue again
-    return getThemeTokenRules(':root', Object.fromEntries(EMBED_ACCENT_TOKENS.map(token =>
-      [`--cpft-embed-${token.slice(4)}`, `var(${token})`])))
-  }
-
-  /** @param {import("./types").XTheme} theme */
-  function getPageThemeRules(theme) {
-    let root = `:root[data-theme="${theme.mode}"]`
-    let nested = `:is([data-theme="${theme.mode}"], .${theme.mode}-theme)`
-    let highContrastRoot = `${root}[data-high-contrast="true"]`
-    return getThemeRules(`${root}, ${root} ${nested}`, theme) + `
-      ${root}, ${root} body { background-color: var(--x-bg-primary) !important; }
-    ` + getThemeTokenRules(`${highContrastRoot}, ${highContrastRoot} ${nested}`, theme.highContrastTokens)
-  }
-
   const configureCss = (() => {
     /** @type {HTMLStyleElement} */
     let $style
@@ -1762,7 +1483,7 @@ const xweb = function() {
       workExperience = viewerCanAddWorkExperience()
 
       /** @type {string[]} */
-      let cssRules = [getPageAccentRules(), getFontSizeRules(':root'), `
+      let cssRules = [`
         .cpft-unavailable-content, .cpft-unavailable-tweet { display: none !important; }
         .cpft-hovercard-account-location { order: 1; min-height: 1lh; }
         .cpft-interaction-links {
@@ -1888,11 +1609,6 @@ const xweb = function() {
         [data-cpft-media-grid-more]:focus-visible { outline: 2px solid white; outline-offset: -4px; }
       `)
 
-      for (let mode of ['light', 'dark']) {
-        let theme = getConfiguredTheme(mode)
-        if (theme) cssRules.push(getPageThemeRules(theme))
-      }
-
       let fullWidthPages = ':not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer))'
       if (desktop) {
         let main = `body${fullWidthPages} main`
@@ -1915,36 +1631,6 @@ const xweb = function() {
           font-weight: var(--font-weight-normal,400) !important;
         }
       `)
-
-      if (hasSeparatedTweetsTimeline()) {
-        cssRules.push(`
-          body.HomeTimeline header[data-page-header] [role="tablist"]:has(> #cpftSeparatedTweetsTab) > :is([data-pinned-timeline-indicator], [data-cpft-timeline-indicator]) {
-            left: var(--cpft-active-tab-left, var(--active-tab-left)) !important;
-            width: var(--cpft-active-tab-width, var(--active-tab-width)) !important;
-          }
-          [role="tablist"] > [data-cpft-timeline-indicator] {
-            position: absolute;
-            bottom: 0;
-            height: 3px;
-            border-radius: 9999px;
-            pointer-events: none;
-            background-color: var(--x-fg-primary);
-            transition: left 200ms cubic-bezier(.4,0,.2,1), width 200ms cubic-bezier(.4,0,.2,1);
-          }
-          [role="tablist"]:has(> [data-cpft-timeline-indicator]) > ${TAB_UNDERLINE_SELECTOR} {
-            visibility: hidden !important;
-          }
-          @media (prefers-reduced-motion: reduce) {
-            [role="tablist"] > [data-cpft-timeline-indicator] { transition: none; }
-          }
-          .cpft-separated-tweets-selected [data-pinned-timeline][data-active] {
-            color: var(--x-fg-secondary) !important;
-          }
-        `)
-      }
-
-      let bottomNav = MOBILE_NAV_SELECTOR
-      let bottomNavItems = `${bottomNav} > div`
       let navItems = ':is(nav:has(> a[href="/home"]), [role="dialog"]:has(nav a[href="/logout"]) nav, [data-slot="xds-menu-content"]) a'
       let sidebarContents = 'main + aside > div > div'
       let sidebarSections = `${sidebarContents} > section`
@@ -1993,9 +1679,6 @@ const xweb = function() {
           }
         `)
       }
-      let relevantPeopleSection = 'section:has(> div > [data-href] .x-avatar):not(:has([data-who-to-follow]))'
-      let relevantPeople = `${sidebarContents} > ${relevantPeopleSection}`
-
       hideCssSelectors.push(`${navItems}[href^="https://ads.x.com/"]`)
       hideCssSelectors.push(`${navItems}[href^="/i/premium-business"]`)
       hideCssSelectors.push(desktop ? '#sidebar-compose-post' : 'button[data-compose-fab="true"]')
@@ -2011,23 +1694,6 @@ const xweb = function() {
           // Profile photo promotion
           `${editProfile} .bg-secondary:has(> button [data-icon="icon-photo-edit"])`,
         )
-      }
-      if (hasSeparatedTweetsTimeline()) {
-        let following = '[data-pinned-timeline="following"]'
-        following = `:is(.cpft-separated-tweets-selected ${following}, ${following}:not([data-active]))`
-        hideCssSelectors.push(
-          `${following} [class~="group-data-active/tab:w-4"]`,
-          `${following} .w-4:has([data-icon="icon-chevron-down-md"])`,
-          `${following} span:has(> [data-icon="icon-chevron-down-md"])`,
-        )
-        cssRules.push(`
-          ${following} :is([class~="group-data-active/tab:pe-2"], .pe-2) {
-            padding-inline-end: 0 !important;
-          }
-          ${following} [class~="transition-[translate]"] {
-            translate: none !important;
-          }
-        `)
       }
       if (desktop) {
         hideCssSelectors.push('[data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] [data-icon="icon-chat"])')
@@ -2199,6 +1865,51 @@ const xweb = function() {
   //#endregion
 
   //#region Truiter
+  /**
+   * X opens many dialogs (reports, shortcuts, adding to a List…) as routes over
+   * the current page, showing another URL while the page stays as it was.
+   */
+  function isRoutedModalOpen() {
+    if (location.pathname == currentPagePath) return false
+    viewerRouter ||= findRouter()
+    return viewerRouter?.state?.location?.search?.['@modal'] !== undefined
+  }
+
+  /** @type {string} */
+  let initialPageType
+
+  /**
+   * Pages are identified when X sets the title. Until then, the ones which keep
+   * their own layout would briefly show with Truiter's.
+   */
+  function markInitialPage() {
+    let type = getPageType(location.pathname, '')
+    if (!['Search', 'Chat', 'Calls', 'Grok', 'ImmersiveMediaViewer'].includes(type)) return
+    observeElement($html, (_, observer) => {
+      if (!document.body) return
+      observer.disconnect()
+      // X can have set the title already
+      if (currentPageType) return
+      document.body.classList.add(type)
+      initialPageType = type
+    }, {leading: true, name: 'initial page', observers: globalObservers})
+  }
+
+  /**
+   * X's J and K shortcuts go to the next element with this attribute and get
+   * stuck when it can't be focused, so hidden items must not have it.
+   * @param {Element} $item
+   */
+  function syncNavigationStops($item) {
+    let [from, to] = ['data-navigation-stop', 'data-truiter-navigation-stop']
+    if (!$item.matches('.HiddenAd, .HiddenTweet')) [from, to] = [to, from]
+    for (let $stop of [$item, ...$item.querySelectorAll(`[${from}]`)]) {
+      if (!$stop.hasAttribute(from)) continue
+      $stop.setAttribute(to, $stop.getAttribute(from))
+      $stop.removeAttribute(from)
+    }
+  }
+
   function refreshListRetweets() {
     // Lists can also be pinned to Home
     if (currentPageType == 'List' || currentPageType == 'HomeTimeline') processCurrentPage()
@@ -2399,7 +2110,7 @@ const xweb = function() {
       update($items, changedItems) {
         queueItems(observer.takeRecords())
         observer.disconnect()
-        let nextScope = timelineId.startsWith('urt:home:following:') ? separatedTweetsTimelineSelected : false
+        let nextScope = timelineId.startsWith('urt:home:following:') ? false : false
         let scopeChanged = scope != nextScope
         if (scopeChanged) {
           for (let $carousel of records.keys()) clear($carousel)
@@ -2432,7 +2143,7 @@ const xweb = function() {
         pending.clear()
         expanded.clear()
       },
-    }
+    };
   }
 
   /** @param {Element} $item */
@@ -2526,6 +2237,7 @@ const xweb = function() {
           $item.removeAttribute('data-item-type')
           $item.classList.remove('HiddenAd')
           $item.classList.toggle('HiddenTweet', type == 'DISCOVER_MORE' ? true : true)
+          syncNavigationStops($item)
           if (type == 'DISCOVER_MORE') {
             for (let $tweet of $item.querySelectorAll('[data-href]:has(> article)')) {
               $tweet.classList.toggle('cpft-unavailable-tweet', processUnavailableTweetContent($tweet))
@@ -2609,7 +2321,7 @@ const xweb = function() {
             type = cached.badgeType || type
           }
           if (!hidden && state && user && ['BLUE_REPLY', 'BUSINESS_REPLY', 'GOVERNMENT_REPLY'].includes(type) &&
-              shouldHidePremiumReply(type, user, state.viewer)) {
+              false) {
             hidden = true
           }
         }
@@ -2618,6 +2330,7 @@ const xweb = function() {
         let ad = type == 'PROMOTED_TWEET' || false
         $item.classList.toggle('HiddenAd', ad)
         $item.classList.toggle('HiddenTweet', hidden)
+        syncNavigationStops($item)
       }
     };
   }
@@ -2759,6 +2472,7 @@ const xweb = function() {
       if (type == 'PREMIUM_UPSELL') hidden = true
       $item.classList.toggle('HiddenAd', ad)
       $item.classList.toggle('HiddenTweet', hidden)
+      syncNavigationStops($item)
     }
   }
 
@@ -2786,7 +2500,7 @@ const xweb = function() {
       // Resolved quotes and loading skeletons must not be mistaken for warnings
       let warning = !$frame.querySelector('article') && (
         $frame.textContent.trim() == getString('POST_UNAVAILABLE') ||
-        Array.from($frame.querySelectorAll('button')).some($button => $button.textContent.trim() == getString('VIEW'))
+        Array.from($frame.querySelectorAll('button')).some($button => [getString('VIEW'), 'Visualizar'].includes($button.textContent.trim()))
       )
       let hidden = warning
       if (hidden) {
@@ -2803,22 +2517,10 @@ const xweb = function() {
     return unavailable && !isOwnTweet($tweet);
   }
 
-  function shouldHidePremiumReply(type, user, viewer) {
-    return false
-  }
-
   /** @param {import("./types").TimelineItemType | null} type */
   function shouldHideTimelineTweet(type, timelineId) {
     let retweet = type == 'RETWEET' || type == 'RETWEETED_QUOTE_TWEET'
     let quote = type == 'QUOTE_TWEET' || type == 'RETWEETED_QUOTE_TWEET'
-    if (isOnSeparatedTweetsTimeline()) {
-      if (!retweet && !quote && !['TWEET', 'PINNED_TWEET', 'COMMUNITY_TWEET'].includes(type)) return false
-      // The virtual view belongs to Following - native tab switching is asynchronous
-      // An explicit Hide takes precedence when a tweet belongs to both categories
-      return !timelineId.startsWith('urt:home:following:') ||
-        retweet && true || quote && false ||
-        true;
-    }
     if (retweet) {
       if (timelineId.startsWith('urt:reposts:')) return false
       if (timelineId.startsWith('urt:list-tweets:')) return settings.hideListRetweets
@@ -2832,8 +2534,7 @@ const xweb = function() {
   //#region Page observers
   function observeImmersiveVideoFeed() {
     let name = 'immersive video feed'
-    pageObservers.get(name)?.disconnect()
-    return;
+    pageObservers.get(name)?.disconnect();
   }
 
   async function observeProfileSubscriptions() {
@@ -2903,63 +2604,6 @@ const xweb = function() {
   /** @param {Element | null} $timeline */
   function getTimelineId($timeline) {
     return $timeline?.getAttribute('data-cpft-timeline') || $timeline?.id || ''
-  }
-
-  /**
-   * xweb keeps positioning the indicator under Following when our virtual tab
-   * is selected. Use separate position variables so native updates don't move
-   * it away from the selected tab.
-   * @param {HTMLElement} $tabs
-   * @param {Element} $tab
-   */
-  function updateHomeTimelineIndicator($tabs, $tab) {
-    if (!$tab) return
-    let tab = $tab.getBoundingClientRect()
-    let list = $tabs.getBoundingClientRect()
-    let left = tab.left - list.left + $tabs.scrollLeft - $tabs.clientLeft
-    $tabs.style.setProperty('--cpft-active-tab-left', `${left}px`)
-    $tabs.style.setProperty('--cpft-active-tab-width', `${tab.width}px`)
-  }
-
-  /**
-   * @param {HTMLElement} $tabs
-   * @param {() => Element | null} getSelectedTab
-   */
-  function observeHomeTimelineIndicator($tabs, getSelectedTab) {
-    let $indicator = $tabs.querySelector(':scope > [data-cpft-timeline-indicator]')
-    if (!$indicator && !$tabs.querySelector(':scope > [data-pinned-timeline-indicator]')) {
-      if (!$tabs.querySelector(`:scope > ${TAB_UNDERLINE_SELECTOR}`)) return null
-      // Native per-tab underlines animate through React's layout group. Our
-      // virtual tab shares a DOM indicator instead.
-      $indicator = document.createElement('span')
-      $indicator.setAttribute('data-cpft-timeline-indicator', '')
-      $indicator.setAttribute('aria-hidden', 'true')
-      $tabs.appendChild($indicator)
-    }
-    let $observedTab = null
-    let observer = new ResizeObserver(() => update())
-    observer.observe($tabs)
-
-    function update() {
-      let $tab = getSelectedTab()
-      if ($tab != $observedTab) {
-        if ($observedTab) observer.unobserve($observedTab)
-        if ($tab) observer.observe($tab)
-        $observedTab = $tab
-      }
-      if ($indicator && $indicator.parentElement != $tabs) $tabs.appendChild($indicator)
-      updateHomeTimelineIndicator($tabs, $tab)
-    }
-
-    return {
-      update,
-      disconnect() {
-        observer.disconnect()
-        $indicator?.remove()
-        $tabs.style.removeProperty('--cpft-active-tab-left')
-        $tabs.style.removeProperty('--cpft-active-tab-width')
-      },
-    }
   }
 
   /**
@@ -3116,6 +2760,7 @@ const xweb = function() {
     function clearItem($item) {
       clearUnavailableTweetContent($item)
       $item.classList.remove('HiddenAd', 'HiddenTweet')
+      syncNavigationStops($item)
       $item.removeAttribute('data-item-type')
     }
 
@@ -3457,10 +3102,6 @@ const xweb = function() {
     if (replySortTweetId != id) {
       replySortTweetId = id
     }
-    return
-    let sort = 'recency'
-    let key = `${id}:${sort}`
-    let router = findRouter()
   }
 
   /**
@@ -3569,15 +3210,7 @@ const xweb = function() {
   function tweakHomeTimelinePage() {
     let $content = null
     let timeline = null
-    refreshHomeTimeline = () => {
-      if ($content) tweakTimelineTabs($content)
-      timeline?.refreshItems()
-    }
-    let $nativeSelectedTab = null
-    let $newTab = null
     let $tabs = null
-    let indicator = null
-    let nativeTabIndex = null
     let switchingToFollowing = false
     let $waitingHeader = null
     let tabWait = 0
@@ -3615,25 +3248,6 @@ const xweb = function() {
       mainFound: Boolean(document.querySelector('main')),
     })
 
-    function restoreNativeSelection() {
-      if (!$nativeSelectedTab) return
-      if ($nativeSelectedTab.hasAttribute('data-active')) {
-        $nativeSelectedTab.setAttribute('aria-selected', 'true')
-        if (nativeTabIndex == null) $nativeSelectedTab.removeAttribute('tabindex')
-        else $nativeSelectedTab.setAttribute('tabindex', nativeTabIndex)
-      }
-      $nativeSelectedTab = null
-    }
-
-    function removeTab() {
-      indicator?.disconnect()
-      indicator = null
-      restoreNativeSelection()
-      $newTab?.remove()
-      $newTab = null
-      $tabs?.classList.remove('cpft-separated-tweets-selected')
-    }
-
     function clickFollowing($following) {
       if (!$following || $following.disabled || $following.getAttribute('aria-disabled') == 'true' || requestedFollowing == $following) return
       requestedFollowing = $following
@@ -3645,61 +3259,13 @@ const xweb = function() {
       }
     }
 
-    function onTabPointerDown(event) {
-      if (event.button != 0 || switchingToFollowing) return
-      let $tab = event.target?.closest?.('[data-pinned-timeline="following"]')
-      if (!$tab || !$tabs.contains($tab) || selectedHomeTab != 'following' ||
-          !separatedTweetsTimelineSelected) return
-      // Returning from Retweets or refreshing via Home bypasses the native
-      // menu/composite pointer handler, while preserving keyboard focus.
-      event.preventDefault()
-      event.stopPropagation()
-    }
-
     function onTabClick(event) {
       let $tab = /** @type {Element} */ (event.target)?.closest?.('[role="tab"]')
       if (!$tab || !$tabs.contains($tab)) return
-      if ($tab == $newTab) {
-        event.preventDefault()
-        event.stopPropagation()
-        if (!separatedTweetsTimelineSelected) {
-          restoreNativeSelection()
-          selectHomeTimeline(true)
-        }
-        window.scrollTo({top: 0})
-        return
-      }
       if (switchingToFollowing) return
-      restoreNativeSelection()
       let tab = $tab.getAttribute('data-pinned-timeline')
       wasForYouTabSelected = tab == 'for-you'
       if (wasForYouTabSelected) requestedFollowing = null
-      if (separatedTweetsTimelineSelected) {
-        if (tab == 'following') {
-          event.preventDefault()
-          event.stopPropagation()
-        }
-        selectHomeTimeline(false)
-        if (tab == 'following') window.scrollTo({top: 0})
-      }
-      if (indicator && $tab.getAttribute('aria-disabled') != 'true') updateHomeTimelineIndicator($tabs, $tab)
-    }
-
-    function onTabKeyDown(event) {
-      let $target = event.target?.closest?.('[data-pinned-timeline="following"]')
-      if (!$newTab || event.altKey || event.ctrlKey || event.metaKey) return
-      let $tab = event.target?.closest?.('[role="tab"]')
-      if (!$tab || !$tabs.contains($tab) || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-      let tabs = Array.from($tabs.querySelectorAll(':scope > [role="tab"]')).filter(($tab) =>
-        $tab.getClientRects().length && $tab.getAttribute('aria-disabled') != 'true')
-      let index = tabs.indexOf($tab)
-      if (index < 0 || !tabs.length) return
-      let direction = (event.key == 'ArrowRight' ? 1 : -1) * (ltr ? 1 : -1)
-      let nextIndex = event.key == 'Home' ? 0 : event.key == 'End' ? tabs.length - 1 : (index + direction + tabs.length) % tabs.length
-      event.preventDefault()
-      event.stopPropagation()
-      tabs[nextIndex].focus()
-      if (tabs[nextIndex] != $tab) tabs[nextIndex].click()
     }
 
     timeline = observePageTimeline({
@@ -3709,15 +3275,10 @@ const xweb = function() {
         tweakTimelineTabs($content)
       },
       onDisconnect() {
-        refreshHomeTimeline = null
         $content = null
         cancelTabWait()
         tabObserver.disconnect()
         $tabs?.removeEventListener('click', onTabClick, true)
-        $tabs?.removeEventListener('keydown', onTabKeyDown, true)
-        $tabs?.removeEventListener('pointerdown', onTabPointerDown, true)
-        $tabs?.removeEventListener('mousedown', onTabPointerDown, true)
-        removeTab()
         $tabs = null
         selectedHomeTab = ''
       },
@@ -3750,26 +3311,13 @@ const xweb = function() {
       let $nextTabs = $header?.querySelector('[role="tablist"]') || null
       if ($nextTabs != $tabs) {
         $tabs?.removeEventListener('click', onTabClick, true)
-        $tabs?.removeEventListener('keydown', onTabKeyDown, true)
-        $tabs?.removeEventListener('pointerdown', onTabPointerDown, true)
-        $tabs?.removeEventListener('mousedown', onTabPointerDown, true)
-        removeTab()
         $tabs = $nextTabs
         $tabs?.addEventListener('click', onTabClick, true)
-        $tabs?.addEventListener('keydown', onTabKeyDown, true)
-        $tabs?.addEventListener('pointerdown', onTabPointerDown, true)
-        $tabs?.addEventListener('mousedown', onTabPointerDown, true)
       }
       if (!$tabs) return
-      if ($newTab && $newTab.parentElement != $tabs) removeTab()
-      restoreNativeSelection()
-      let $selected = $tabs.querySelector('[role="tab"][aria-selected="true"]:not(#cpftSeparatedTweetsTab)')
+      let $selected = $tabs.querySelector('[role="tab"][aria-selected="true"]')
       // Only For you and Following have native timeline identifiers
       let nextTab = $selected?.getAttribute('data-pinned-timeline') || ($selected ? 'pinned' : '')
-      if (separatedTweetsTimelineSelected && selectedHomeTab == 'following' && nextTab && nextTab != 'following') {
-        selectHomeTimeline(false)
-        return
-      }
       if (nextTab != selectedHomeTab) {
         if (nextTab == 'for-you' && selectedHomeTab) wasForYouTabSelected = true
         else if (nextTab && nextTab != 'for-you') wasForYouTabSelected = false
@@ -3779,52 +3327,13 @@ const xweb = function() {
       if (selectedHomeTab == 'following') requestedFollowing = null
 
       let $following = /** @type {HTMLButtonElement} */ ($tabs.querySelector('[role="tab"][data-pinned-timeline="following"]'))
-      if (hasSeparatedTweetsTimeline() && $following && !$newTab) {
-        $newTab = document.createElement('button')
-        $newTab.id = 'cpftSeparatedTweetsTab'
-        $newTab.type = 'button'
-        $newTab.className = $following.className
-        $newTab.setAttribute('role', 'tab')
-        let $label = document.createElement('span')
-        $label.className = 'relative inline-flex h-5 items-center justify-center'
-        $newTab.appendChild($label)
-        $following.insertAdjacentElement('afterend', $newTab)
-        log('Home tabs created', {title: getSeparatedTweetsTimelineTitle()})
-      }
-      if ($newTab) {
-        $newTab.querySelector(':scope > span').textContent = getSeparatedTweetsTimelineTitle()
-        $newTab.setAttribute('aria-selected', String(separatedTweetsTimelineSelected))
-        $newTab.setAttribute('tabindex', separatedTweetsTimelineSelected ? '0' : '-1')
-        $newTab.toggleAttribute('data-active', separatedTweetsTimelineSelected)
-        $tabs.classList.toggle('cpft-separated-tweets-selected', separatedTweetsTimelineSelected)
-        if (separatedTweetsTimelineSelected && $selected) {
-          $nativeSelectedTab = $selected
-          nativeTabIndex = $selected.getAttribute('tabindex')
-          $selected.setAttribute('aria-selected', 'false')
-          $selected.setAttribute('tabindex', '-1')
-        }
-      }
-      if ($newTab) {
-        indicator ||= observeHomeTimelineIndicator($tabs, () => separatedTweetsTimelineSelected
-          ? $newTab
-          : $tabs.querySelector('[role="tab"][data-active]:not(#cpftSeparatedTweetsTab)'))
-        indicator?.update()
-      }
-      if (separatedTweetsTimelineSelected && selectedHomeTab != 'following') {
-        clickFollowing($following)
-      }
-      else if (selectedHomeTab == 'for-you' && (!wasForYouTabSelected)) {
+      if (selectedHomeTab == 'for-you' && (!wasForYouTabSelected)) {
         clickFollowing($following)
       }
     }
   }
-  //#endregion
 
-  //#region Main
-  /** @param {string} url */
-  function patchReplySortUrl(url) {
-    return url
-  }
+  const SENSITIVE_RE = /"possibly_sensitive":\s*true|"(?:sensitive_media_warning|blurred_image_interstitial)":\s*[^n\s]|"profile_interstitial_type":\s*"(?:sensitive_media|offensive_profile_content)"/
 
   /**
    * @param {Response} response
@@ -3843,8 +3352,7 @@ const xweb = function() {
       if (!brand && !unblur) return response
 
       let text = await response.clone().text()
-
-      unblur = unblur && true
+      unblur = unblur && true && SENSITIVE_RE.test(text)
       brand = brand && false
       if (!brand && !unblur) return response
 
@@ -3916,6 +3424,7 @@ const xweb = function() {
     dir = $html?.dir || 'ltr'
     ltr = dir == 'ltr'
     resetPage()
+    markInitialPage()
 
     configureRedirects()
     configureFastBlock()
@@ -3923,7 +3432,6 @@ const xweb = function() {
 
     // Sets mobile/desktop and generates feature CSS
     observeLayout()
-    observeTheme()
     configureBlueChecks()
 
     // Process the initial title before portals use the current page type
@@ -3936,7 +3444,6 @@ const xweb = function() {
     patchRequests({
       patchUrl(method, url) {
         if (method == 'GET') {
-          url = patchReplySortUrl(url)
           if (!userSortedFollowing) url = patchFollowingUrl(url)
         }
         return url
@@ -3958,19 +3465,23 @@ function main() {
   if (location.pathname.startsWith('/account/access') ||
       location.pathname.startsWith('/i/oauth2/authorize') ||
       location.pathname.startsWith('/oauth/authorize') ||
-      /^\/([^/]+\/)?(tos|privacy)(\/previous(\/version_\d+)?)?/.test(location.pathname)) {
+      /^\/([^/]+\/)?(tos|privacy)(\/previous(\/version_\d+)?)?\/?$/.test(location.pathname)) {
     return
   }
 
   observeElement(document, (_, observer) => {
+    let hasRwebEntry = false
     let hasXwebEntry = false
     for (let $script of document.querySelectorAll('script[src]')) {
       try {
         let url = new URL($script.getAttribute('src'), document.baseURI)
         if (url.hostname != 'abs.twimg.com') continue
         if (/^\/x-web\/x-web\/entry-client[^/]*\.js$/.test(url.pathname)) hasXwebEntry = true
+        if (/^\/responsive-web\/client-web(?:-legacy)?\/main\.[^/]+\.js$/.test(url.pathname)) hasRwebEntry = true
       } catch { }
     }
+    // Nothing to do on the old site
+    if (hasRwebEntry) observer.disconnect()
     if (!hasXwebEntry) return
     observer.disconnect()
     xweb()

@@ -11,7 +11,7 @@
   body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] > div:has(> [data-app-frame-nav]) {
     grid-template-columns: auto minmax(0, 1fr) !important;
   }
-  body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) div:has(> main) {
+  body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] div:has(> main) {
     box-sizing: border-box !important;
     padding-inline-end: 70px !important;
   }
