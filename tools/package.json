@@ -10,7 +10,7 @@
   "devDependencies": {
     "@types/firefox-webext-browser": "143.0.1",
     "typescript": "5.9.3",
-    "web-ext": "10.9.0"
+    "web-ext": "10.10.0"
   },
   "scripts": {
     "test": "node --test ../tests/runtime.test.cjs",
@@ -22,6 +22,7 @@
     },
     "multimatch": {
       "minimatch": "11.0.12"
-    }
+    },
+    "parse5": "8.1.1"
   }
 }

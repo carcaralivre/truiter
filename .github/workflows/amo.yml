@@ -5,7 +5,8 @@ name: Publicar no AMO
 # repetidas. Também dá pra rodar na mão em Actions > Publicar no AMO.
 #
 # O script.js é gerado, então o envio leva junto o zip de fontes
-# (tools/fontes.sh), como o AMO exige.
+# (tools/fontes.sh), como o AMO exige. O resumo e a descrição da loja vêm de
+# loja/amo.json; o resto da ficha é editado no próprio AMO.
 on:
   push:
     branches: [main]
@@ -18,31 +19,33 @@ permissions:
 concurrency: amo
 
 jobs:
+  # Tudo o que não precisa das chaves do AMO roda aqui, em outra máquina.
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/checks.yml
+
   publish:
+    needs: verify
+    # Rodando na mão, dá pra escolher outro branch: publica só a main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Com "Required reviewers" neste ambiente (Settings > Environments > amo),
+    # o envio espera a aprovação.
+    environment: amo
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: tools/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: npm ci --prefix tools
-      # O script.js enviado precisa ser o que as fontes geram.
-      - run: |
-          sh tools/update.sh
-          git diff --exit-code -- script.js tools/upstream-commit
-      - run: |
-          npm test --prefix tools
-          npm run typecheck --prefix tools
-          sh tools/release.sh lint
+      - run: npm ci --ignore-scripts --prefix tools
       # --approval-timeout=0: envia e termina, sem esperar a revisão do AMO.
       - run: |
+          jq '{summary, description}' loja/amo.json > "$RUNNER_TEMP/ficha.json"
           fontes=$(sh tools/fontes.sh)
-          sh tools/release.sh sign --channel=listed --approval-timeout=0 --upload-source-code "$fontes"
+          sh tools/release.sh sign --channel=listed --approval-timeout=0 \
+            --upload-source-code "$fontes" --amo-metadata "$RUNNER_TEMP/ficha.json"
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}

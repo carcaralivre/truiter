@@ -7,75 +7,107 @@ import _traverse from '@babel/traverse'
 import * as t from '@babel/types'
 const traverse = _traverse.default ?? _traverse
 
+// Names as in CPFT's default-settings.js.
 const FOLD = {
-  enabled: true,
-  debug: false,
-  debugLogTimelineStats: false,
   // Home timeline
-  alwaysUseLatestTweets: true,
+  defaultToFollowing: true,
+  defaultFollowingToRecent: true,
+  hideFollowingMenu: false,
   hideForYouTimeline: false,
-  sortFollowing: 'mostRecent',
   hideManageTimelines: false,
+  disableHomeTimeline: false,
+  disabledHomeTimelineRedirect: 'notifications',
   retweets: 'hide',
   quoteTweets: 'ignore',
-  mutableQuoteTweets: false,
   hideSeeNewTweets: true,
-  hideWhoToFollowEtc: true,
+  hideSuggestedContentTimeline: true,
   hideInlinePrompts: true,
+  hideTimelineTweetBox: false,
   fullWidthContent: true,
   fullWidthMedia: true,
-  // UI improvements
-  addAddMutedWordMenuItem: false,
-  fastBlock: true,
+  // Tweets
   hideUnavailableQuoteTweets: true,
   hideProfileRetweets: false,
-  hideNotificationLikes: false,
-  hideNotificationRetweets: false,
-  hideSuggestedContentSearch: true,
-  defaultToLatestSearch: false,
+  hideAiTweets: false,
+  hidePaidPartnerships: false,
+  hidePremiumReplies: false,
+  showPremiumReplyBusiness: true,
+  showPremiumReplyFollowedBy: true,
+  showPremiumReplyFollowersCount: false,
+  showPremiumReplyFollowersCountAmount: '1000000',
+  showPremiumReplyFollowing: true,
+  showPremiumReplyGovernment: true,
+  hideDiscoverSuggestions: true,
   tweakQuoteTweetsPage: true,
-  // X fixes
-  replaceLogo: false,
-  revertMediaCarousel: true,
-  revertProfileTabs: false,
-  revertTwemoji: true,
-  darkModeTheme: 'lightsOut',
-  hideViews: true,
-  hideVerifiedNotificationsTab: true,
-  restoreTweetSource: true,
-  addFocusedTweetAccountLocation: true,
-  addUserHoverCardAccountLocation: true,
   restoreLinkHeadlines: true,
   restoreQuoteTweetsLink: true,
   restoreOtherInteractionLinks: true,
+  addFocusedTweetAccountLocation: true,
+  addUserHoverCardAccountLocation: true,
   sortReplies: 'relevant',
   hideSortRepliesMenu: false,
-  twitterBlueChecks: 'replace',
-  hideTwitterBlueReplies: false,
-  showPremiumReplyBusiness: true,
-  showPremiumReplyFollowedBy: true,
-  showPremiumReplyFollowing: true,
-  showPremiumReplyGovernment: true,
-  showBlueReplyFollowersCount: false,
-  showBlueReplyFollowersCountAmount: '1000000',
-  hideTwitterBlueUpsells: true,
-  hideGrokNav: false,
-  hideGrokTweets: false,
-  hideEditImage: true,
-  hideJobsNav: true,
+  // The old grid of photos instead of the carousel (was revertMediaCarousel)
+  tweetMediaGrid: true,
+  disableVideoScrolling: false,
+  disableVideoLooping: false,
+  bypassMediaContextMenu: false,
+  cleanTweetLinks: false,
+  hideBookmarkButton: false,
+  showBookmarkButtonUnderFocusedTweets: true,
+  hideShareTweetButton: true,
+  hideViews: true,
+  hideMetrics: false,
+  hideBookmarkMetrics: true,
+  hideFollowingMetrics: true,
+  hideLikeMetrics: true,
+  hideProfileHeaderMetrics: true,
+  hideQuoteTweetMetrics: true,
+  hideReplyMetrics: true,
+  hideRetweetMetrics: true,
+  reducedInteractionMode: false,
+  // Notifications
+  hideNotifications: 'ignore',
+  hideNotificationLikes: false,
+  hideNotificationRecommendations: false,
+  hideNotificationRetweets: false,
+  // Premium and other X products
+  premiumBlueChecks: 'replace',
+  hidePremiumUpsells: true,
+  hideVerifiedTabs: true,
   hideSubscriptions: true,
+  hideEditImage: true,
+  hideGrok: false,
   hideMoney: false,
-  disableNflFeatures: true,
-  // UI tweaks
+  fastBlock: true,
+  // Appearance
+  revertXBranding: false,
+  darkModeTheme: 'lightsOut',
+  lightModeTheme: 'light',
   dontUseChirpFont: false,
-  disableTweetTextFormatting: false,
+  fontSize: 'default',
   navBaseFontSize: false,
-  navDensity: 'default',
   dropdownMenuFontWeight: true,
   uninvertFollowButtons: true,
-  followButtonStyle: 'monochrome',
-  bypassAgeVerification: true,
-  unblurSensitiveContent: true,
+  themeFollowButtons: false,
+  removeSidebarPanelGradients: false,
+  // Navigation
+  hideComposeTweet: true,
+  hideAccountSwitcher: true,
+  hideChatDrawer: true,
+  hideExploreNav: false,
+  hideExploreNavWithSidebar: true,
+  hideExplorePageContents: true,
+  hideConnectNav: true,
+  hideCreatorStudioNav: true,
+  hideBusinessNav: true,
+  hideAdsNav: true,
+  hideSpacesNav: true,
+  hideArticlesNav: false,
+  hideCalls: false,
+  hideChatNav: false,
+  hideCommunitiesNav: false,
+  hideHistoryNav: false,
+  hideListsNav: false,
   // Sidebar
   hideSidebarContent: true,
   showRelevantPeople: false,
@@ -83,52 +115,11 @@ const FOLD = {
   hideSuggestedFollows: false,
   hideTodaysNews: false,
   hideWhatsHappening: false,
-  // Remove algorithmic content
-  hideExplorePageContents: true,
-  hideMoreFromThisAuthor: true,
-  hideMoreTweets: true,
-  // Reduce "engagement"
-  hideMetrics: false,
-  hideBookmarkMetrics: true,
-  hideFollowingMetrics: true,
-  hideLikeMetrics: true,
-  hideQuoteTweetMetrics: true,
-  hideReplyMetrics: true,
-  hideRetweetMetrics: true,
-  hideTotalTweetsMetrics: true,
-  reducedInteractionMode: false,
-  hideComposeTweet: true,
-  disableHomeTimeline: false,
-  disabledHomeTimelineRedirect: 'notifications',
-  hideNotifications: 'ignore',
-  // Hide UI items
-  hideBookmarkButton: false,
-  showBookmarkButtonUnderFocusedTweets: true,
-  hideShareTweetButton: true,
-  hideViewActivityLinks: true,
-  hideTimelineTweetBox: false,
-  hideAccountSwitcher: true,
-  hideMessagesDrawer: true,
-  hideExploreNav: false,
-  hideExploreNavWithSidebar: true,
-  hideConnectNav: true,
-  hideChatNav: false,
-  hideCalls: false,
-  hideHistoryNav: false,
-  hideCreatorStudioNav: true,
-  // Hide "More" menu items
-  hideListsNav: false,
-  hideCommunitiesNav: false,
-  hideBusinessNav: true,
-  hideAdsNav: true,
-  hideSpacesNav: true,
-  // Mobile only (defaults)
   hideLiveBroadcastBar: false,
-  hideMessagesBottomNavItem: false,
-  preventNextVideoAutoplay: true,
-  // Experiments
-  customCss: '',
 }
+
+// Changed at runtime by the List menu.
+const DYNAMIC = new Set(['hideListRetweets'])
 
 const KEEP_LOCALES = new Set(['en', 'pt'])
 
@@ -143,6 +134,7 @@ const ast = recast.parse(code, {
 })
 
 const unknown = new Set()
+const used = new Set()
 
 function isConst(node) {
   if (!node) return false
@@ -166,6 +158,17 @@ function hasLexical(block) {
   return block.body.some(s => t.isVariableDeclaration(s) && s.kind != 'var' || t.isFunctionDeclaration(s) || t.isClassDeclaration(s))
 }
 
+// Whether a statement declares anything visible outside itself.
+function hoists(path) {
+  let found = false
+  path.traverse({
+    FunctionDeclaration(p) { found = true; p.stop() },
+    VariableDeclaration(p) { if (p.node.kind == 'var') { found = true; p.stop() } },
+    Function(p) { p.skip() },
+  })
+  return found
+}
+
 function replaceStatement(path, stmt) {
   if (!stmt) {
     if (path.parentPath.isIfStatement() && path.key == 'alternate') path.parentPath.node.alternate = null
@@ -184,11 +187,12 @@ function replaceStatement(path, stmt) {
 traverse(ast, {
   MemberExpression(path) {
     let {node} = path
-    if (!t.isIdentifier(node.object, {name: 'config'}) || node.computed || !t.isIdentifier(node.property)) return
-    if (path.scope.getBinding('config')?.scope.path.type != 'Program' &&
-        path.scope.getBinding('config')?.scope.block.type != 'FunctionExpression') return
+    if (!t.isIdentifier(node.object, {name: 'settings'})) return
+    if (node.computed) throw new Error('computed setting: ' + recast.print(node).code)
     let key = node.property.name
-    if (!(key in FOLD)) { unknown.add(key); return }
+    if (DYNAMIC.has(key)) return
+    if (!Object.hasOwn(FOLD, key)) { unknown.add(key); return }
+    used.add(key)
     if (path.parentPath.isAssignmentExpression({left: node}) || path.parentPath.isUpdateExpression()) {
       throw new Error('assignment to folded key ' + key)
     }
@@ -196,14 +200,16 @@ traverse(ast, {
   },
   VariableDeclarator(path) {
     let {node} = path
-    if (t.isIdentifier(node.id, {name: 'config'}) && t.isObjectExpression(node.init)) {
-      node.init.properties = node.init.properties.filter(p => !(t.isIdentifier(p.key) && p.key.name in FOLD))
-    }
     if (t.isIdentifier(node.id, {name: 'locales'}) && t.isObjectExpression(node.init)) {
       node.init.properties = node.init.properties.filter(p => KEEP_LOCALES.has(p.key.name ?? p.key.value))
     }
   },
 })
+
+// A setting which hasn't been decided on needs a look.
+if (unknown.size) throw new Error('settings missing from FOLD: ' + [...unknown].join(', '))
+const unused = Object.keys(FOLD).filter(key => !used.has(key))
+if (unused.length) console.error('settings not used upstream:', unused.join(', '))
 
 // 2. Simplify constant expressions and dead branches until nothing changes.
 let changed = true
@@ -231,6 +237,17 @@ while (changed) {
         let {left, right, operator} = path.node
         if (!isConst(left)) {
           // x && true / x || false in a test position keep their meaning as x's truthiness
+          // x && true / x || false for a boolean x, or x && true && y, are x or x && y
+          if (isConst(right) && (operator == '&&' && value(path.get('right')) === true || operator == '||' && value(path.get('right')) === false) &&
+              (isBoolean(left, path.scope) || path.parentPath.isLogicalExpression({operator: '&&', left: path.node}) && operator == '&&')) {
+            path.replaceWith(left); changed = true
+            return
+          }
+          // x && false for a boolean x
+          if (operator == '&&' && t.isBooleanLiteral(right, {value: false}) && isPure(left) && isBoolean(left, path.scope)) {
+            path.replaceWith(right); changed = true
+            return
+          }
           if (isConst(right) && (path.parentPath.isIfStatement({test: path.node}) || path.parentPath.isConditionalExpression({test: path.node}) || path.parentPath.isUnaryExpression({operator: '!'}) || path.parentPath.isLogicalExpression())) {
             let rv = value(path.get('right'))
             if (operator == '&&' && rv && isTestContext(path)) { path.replaceWith(left); changed = true }
@@ -250,6 +267,11 @@ while (changed) {
     },
     ConditionalExpression: {
       exit(path) {
+        // x ? y : y
+        if (isPure(path.node.test) && isConst(path.node.consequent) && t.isNodesEquivalent(path.node.consequent, path.node.alternate)) {
+          path.replaceWith(path.node.consequent); changed = true
+          return
+        }
         if (!isConst(path.node.test)) return
         path.replaceWith(value(path.get('test')) ? path.node.consequent : path.node.alternate); changed = true
       },
@@ -268,6 +290,11 @@ while (changed) {
     },
     ReturnStatement(path) {
       if (t.isIdentifier(path.node.argument, {name: 'undefined'})) { path.node.argument = null; changed = true }
+      // Nothing to do at the end of a function
+      let block = path.parentPath
+      if (!path.node.argument && block.isBlockStatement() && block.parentPath.isFunction() && path.key == block.node.body.length - 1) {
+        path.remove(); changed = true
+      }
     },
     BlockStatement(path) {
       let body = path.node.body
@@ -275,12 +302,31 @@ while (changed) {
       if (i === -1) return
       const unreachable = path.get('body').slice(i + 1)
       // Even unreachable statements can introduce hoisted or lexical bindings.
+      const declares = unreachable.some(statement => statement.isDeclaration() && !['let', 'const'].includes(statement.node.kind) || hoists(statement))
       for (const statement of unreachable) {
-        if (statement.isExpressionStatement() || statement.isReturnStatement() || statement.isThrowStatement()) {
+        // Constants can only be used by the code going away with them.
+        if (!declares || statement.isExpressionStatement() || statement.isReturnStatement() || statement.isThrowStatement() ||
+            (statement.isTryStatement() || statement.isIfStatement() || statement.isLoop()) && !hoists(statement)) {
           statement.remove()
           changed = true
         }
       }
+    },
+    'OptionalMemberExpression|OptionalCallExpression': {
+      exit(path) {
+        // null?.anything
+        let {node, parentPath} = path
+        let isChained = parentPath.isOptionalMemberExpression({object: node}) || parentPath.isOptionalCallExpression({callee: node})
+        if (isChained) return
+        while (t.isOptionalMemberExpression(node) || t.isOptionalCallExpression(node)) {
+          let inner = node.object || node.callee
+          if (node.optional && t.isNullLiteral(inner)) {
+            path.replaceWith(t.identifier('undefined')); changed = true
+            return
+          }
+          node = inner
+        }
+      },
     },
     EmptyStatement(path) {
       if (path.parentPath.isBlockStatement() || path.parentPath.isProgram()) { path.remove(); changed = true }
@@ -302,9 +348,27 @@ while (changed) {
     Scope(path) {
       for (let binding of Object.values(path.scope.bindings)) {
         let decl = binding.path
-        if (binding.constantViolations.length || !binding.referenced) continue
+        if (!binding.referenced) continue
+        // Variables which are only ever set to the value they start with
+        if (decl.isVariableDeclarator() && (t.isBooleanLiteral(decl.node.init) || t.isNullLiteral(decl.node.init)) && binding.constantViolations.length &&
+            binding.constantViolations.every(v => v.isAssignmentExpression({operator: '='}) && v.parentPath.isExpressionStatement() &&
+              t.isNodesEquivalent(v.node.right, decl.node.init))) {
+          for (let v of binding.constantViolations) v.parentPath.remove()
+          for (let ref of binding.referencePaths) ref.replaceWith(t.cloneNode(decl.node.init))
+          changed = true
+          continue
+        }
+        if (binding.constantViolations.length) continue
         if (decl.isVariableDeclarator() && t.isBooleanLiteral(decl.node.init) && decl.parentPath.node.kind != 'var') {
           for (let ref of binding.referencePaths) { ref.replaceWith(t.booleanLiteral(decl.node.init.value)); changed = true }
+        } else if (decl.isFunctionDeclaration() && !decl.node.async && !decl.node.generator && constantReturn(decl.node)) {
+          let result = constantReturn(decl.node)
+          for (let ref of binding.referencePaths) {
+            let call = ref.parentPath
+            let isRead = node => isPure(node) || t.isMemberExpression(node, {computed: false}) && isRead(node.object)
+            if (!call.isCallExpression({callee: ref.node}) || !call.node.arguments.every(isRead)) continue
+            call.replaceWith(t.cloneNode(result)); changed = true
+          }
         } else if (decl.isFunctionDeclaration() && !decl.node.async && decl.node.body.body.length == 0) {
           for (let ref of binding.referencePaths) {
             let call = ref.parentPath
@@ -328,7 +392,7 @@ while (changed) {
         if (decl.isFunctionDeclaration()) {
           if (binding.constantViolations.length) continue
           decl.remove(); changed = true
-        } else if (decl.isVariableDeclarator() && t.isIdentifier(decl.node.id)) {
+        } else if (decl.isVariableDeclarator() && t.isIdentifier(decl.node.id) && !decl.parentPath.parentPath.isFor()) {
           let init = decl.node.init
           if (init && !isRemovableInit(init)) continue
           if (!binding.constantViolations.every(v => v.isAssignmentExpression() && v.parentPath.isExpressionStatement() && isPure(v.node.right))) continue
@@ -338,12 +402,56 @@ while (changed) {
       }
     },
   })
+  // Drop texts and icons which nothing mentions any more.
+  if (!changed) changed = pruneTables()
   if (rounds > 30) throw new Error('no fixpoint')
+}
+
+// The literal returned by a function which does nothing else.
+function constantReturn(fn) {
+  let [statement, ...rest] = fn.body.body
+  if (rest.length || !t.isReturnStatement(statement)) return null
+  let {argument} = statement
+  return t.isBooleanLiteral(argument) || t.isNullLiteral(argument) ? argument : null
+}
+
+function pruneTables() {
+  let tables = []
+  let mentioned = new Set()
+  traverse.cache.clear()
+  traverse(ast, {
+    VariableDeclarator(path) {
+      let {id, init} = path.node
+      if (!t.isObjectExpression(init) || !['locales', 'Svgs'].includes(id.name)) return
+      tables.push(...(id.name == 'locales' ? init.properties.map(p => p.value) : [init]))
+      path.skip()
+    },
+    StringLiteral(path) { mentioned.add(path.node.value) },
+    MemberExpression(path) { if (!path.node.computed) mentioned.add(path.node.property.name) },
+  })
+  let removed = false
+  for (let table of tables) {
+    let kept = table.properties.filter(p => mentioned.has(p.key.name ?? p.key.value))
+    removed ||= kept.length < table.properties.length
+    table.properties = kept
+  }
+  return removed
 }
 
 function isTestContext(path) {
   let p = path.parentPath
   return p.isIfStatement({test: path.node}) || p.isConditionalExpression({test: path.node}) || p.isUnaryExpression({operator: '!'}) || (p.isLogicalExpression() && isTestContext(p))
+}
+
+// Has true or false as its value, whatever its operands are.
+function isBoolean(node, scope) {
+  if (t.isIdentifier(node)) {
+    let binding = scope.getBinding(node.name)
+    return Boolean(binding?.constant && binding.path.isVariableDeclarator() && binding.path.node.init && isBoolean(binding.path.node.init, binding.path.scope))
+  }
+  return t.isBooleanLiteral(node) || t.isUnaryExpression(node, {operator: '!'}) ||
+    (t.isBinaryExpression(node) && ['==', '!=', '===', '!==', '<', '>', '<=', '>='].includes(node.operator)) ||
+    (t.isLogicalExpression(node) && isBoolean(node.left, scope) && isBoolean(node.right, scope))
 }
 
 function isPure(node) {
@@ -354,7 +462,8 @@ function isPure(node) {
 }
 
 function isRemovableInit(init) {
-  if (isConst(init) || t.isFunctionExpression(init) || t.isArrowFunctionExpression(init) || t.isRegExpLiteral(init) ||
+  if (t.isTemplateLiteral(init)) return init.expressions.every(isRemovableInit)
+  if (isPure(init) || t.isFunctionExpression(init) || t.isArrowFunctionExpression(init) || t.isRegExpLiteral(init) ||
       t.isIdentifier(init)) return true
   if (t.isObjectExpression(init)) {
     return init.properties.every(property =>
@@ -366,15 +475,5 @@ function isRemovableInit(init) {
   return false
 }
 
-// 3. Drop config keys nothing reads any more.
-traverse.cache.clear()
-traverse(ast, {
-  VariableDeclarator(path) {
-    if (!t.isIdentifier(path.node.id, {name: 'config'}) || !t.isObjectExpression(path.node.init)) return
-    let used = new Set()
-    traverse(ast, {MemberExpression(p) { if (t.isIdentifier(p.node.object, {name: 'config'}) && t.isIdentifier(p.node.property)) used.add(p.node.property.name) }})
-    path.node.init.properties = path.node.init.properties.filter(p => used.has(p.key.name))
-  },
-})
 fs.writeFileSync(output, WRAP_START + recast.print(ast, {quote: 'single', reuseWhitespace: true}).code + WRAP_END)
-console.error('rounds', rounds, 'unfolded config keys:', [...unknown].join(', '))
+console.error('rounds', rounds)

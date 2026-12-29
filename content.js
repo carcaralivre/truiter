@@ -1,8 +1,8 @@
 // The isolated content script owns the preference and publishes a read-only
-// snapshot to the page script. Only a real click on the List menu item writes it.
-const settings = document.createElement("script");
-settings.type = "application/json";
-settings.id = "cpftSettings";
+// snapshot to the page script. Only a real click or key press on the List menu
+// item writes it. After an update, the tab has the previous version's element.
+const existing = document.getElementById("cpftSettings");
+const settings = existing ?? document.createElement("script");
 let listRetweets = "ignore";
 let revision = 0;
 
@@ -12,8 +12,12 @@ function publish(value) {
   settings.textContent = JSON.stringify({ listRetweets });
 }
 
-publish(listRetweets);
-document.documentElement.append(settings);
+if (!existing) {
+  settings.setAttribute("type", "application/json");
+  settings.id = "cpftSettings";
+  publish(listRetweets);
+  document.documentElement.append(settings);
+}
 
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !changes.listRetweets) return;
@@ -26,9 +30,10 @@ browser.storage.local.get({ listRetweets: "ignore" }).then(stored => {
 }).catch(error => console.warn("Truiter: could not read the Retweets preference", error));
 
 let pendingWrite = Promise.resolve();
-document.addEventListener("click", event => {
+/** @param {Event} event */
+function toggle(event) {
   if (!event.isTrusted || !(event.target instanceof Element) ||
-      !event.target.closest('#layers [role="menuitem"][data-truiter-list-retweets]')) return;
+      !event.target.closest('[data-slot="xds-menu-content"] [data-truiter-list-retweets]')) return;
 
   revision++;
   pendingWrite = pendingWrite.then(async () => {
@@ -41,4 +46,8 @@ document.addEventListener("click", event => {
       console.warn("Truiter: could not save the Retweets preference", error);
     }
   });
+}
+document.addEventListener("click", toggle, true);
+document.addEventListener("keydown", event => {
+  if ((event.key === "Enter" || event.key === " ") && !event.repeat) toggle(event);
 }, true);

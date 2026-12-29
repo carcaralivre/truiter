@@ -1,37 +1,64 @@
 /* Truiter's own tweaks on top of script.js (which carries the Control Panel
    for Twitter CSS). The page classes on <body> come from script.js. */
 
-/* The same right edge on every page as on Chat, Calls and Grok. On those
-   pages X wraps the column in a div with padding-right: 70px; script.js
-   already makes main > div span the full width, so the same padding there
-   gives every other page the same gap, and the column keeps its border. */
-body:not(.Search, .Chat, .Calls, .Grok) main[role="main"] > div {
-  box-sizing: border-box !important;
-  padding-right: 70px !important;
+/* On the pages where script.js hides the sidebar, use the whole window instead
+   of X's centred 1280px. X's own border closes the column. */
+@media (min-width: 512px) {
+  body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] {
+    max-width: none !important;
+  }
+  body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] > div:has(> [data-app-frame-nav]) {
+    grid-template-columns: auto minmax(0, 1fr) !important;
+  }
 }
-body:not(.Search, .Chat, .Calls, .Grok) div[data-testid="primaryColumn"] {
-  border-right: 1px solid rgb(56, 68, 77) !important; /* Dim */
+
+/* Keep the content off the right edge where there's room for it. */
+@media (min-width: 768px) {
+  body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] div:has(> main) {
+    box-sizing: border-box !important;
+    padding-inline-end: 70px !important;
+  }
 }
-body.Default:not(.Search, .Chat, .Calls, .Grok) div[data-testid="primaryColumn"] {
-  border-right-color: rgb(239, 243, 244) !important;
-}
-body.LightsOut:not(.Search, .Chat, .Calls, .Grok) div[data-testid="primaryColumn"] {
-  border-right-color: rgb(47, 51, 54) !important;
+
+/* Media uses the whole width, but keep the text of Tweets at a length which is
+   comfortable to read. Remove this rule for text at full width. */
+main article .whitespace-pre-wrap.wrap-anywhere {
+  max-width: 900px;
 }
 
 /* Explore: no "Try searching for…" box under the field while it is empty.
    Suggestions still show once something is typed. */
-body.Explore main form[role="search"]:has(input[data-testid="SearchBox_Search_Input"]:placeholder-shown) [id^="typeaheadDropdown"] {
+body.Explore:has(main form[role="search"] input[data-slot="xds-combobox-input"]:placeholder-shown)
+  :is([data-slot="xds-combobox-content"], main [data-slot="xds-combobox-list"]) {
   display: none !important;
 }
 
 /* No floating Grok button in the corner (Grok stays in the nav). The chat
-   drawer next to it is hidden by script.js. */
-div[data-testid="GrokDrawer"] {
+   dock next to it is hidden by script.js. */
+[data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] [data-icon="icon-logo-grok"]) {
   display: none !important;
 }
 
-/* "More" (a <button>) is replaced by Lists and Settings, added by nav.js. */
-header nav.truiter-nav-ready [data-testid="AppTabBar_More_Menu"] {
+/* "More" is replaced by Lists, Communities and Settings, added by nav.js. */
+nav:has(> a[href="/home"]):has(> .truiter-nav)
+  :is(button[aria-haspopup="menu"], [data-slot="xds-menu-trigger"]):not(:has(.x-avatar)) {
   display: none !important;
+}
+
+/* On short windows X moves nav items to "More" with a container query. Keep
+   them in the nav, which scrolls, as "More" isn't there to hold them. */
+[data-rail-overflow]:has(.truiter-nav) {
+  container-name: none !important;
+}
+
+/* The Retweets item which script.js adds to the List menu doesn't get X's own
+   highlight, which is set from its menu component. */
+[data-truiter-list-retweets] {
+  cursor: pointer;
+}
+[data-truiter-list-retweets]:is(:hover, :focus) {
+  background-color: var(--x-btn-ghost-hover) !important;
+}
+[data-slot="xds-menu-content"]:has([data-truiter-list-retweets]:focus) [data-highlighted] {
+  background-color: transparent !important;
 }
