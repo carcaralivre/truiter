@@ -9,12 +9,12 @@ A partir da 3.0, funciona só na interface nova do X. Quem ainda estiver na anti
 **Timeline inicial**
 - Abre sempre em "Seguindo", ordenado pelos mais recentes.
 - Esconde os Retweets, os anúncios, o "Ver novos Tweets", o conteúdo sugerido e os avisos no meio da timeline.
-- Conteúdo, mídias e cards em largura total, sem a coluna lateral, em todas as páginas (menos nos resultados de busca, onde ficam os filtros).
+- Conteúdo, mídias e cards em largura total, sem a coluna lateral, em todas as páginas (menos nos resultados de busca, onde ficam os filtros). O texto dos tweets para em 900 px, para continuar bom de ler; quem preferir a largura toda tira a regra correspondente do `styles.css`.
 
 **Melhorias**
 - Bloqueio sem confirmação: a extensão confirma o diálogo do X, só se for a mesma conta em que você clicou.
 - Esconde citações e respostas de contas bloqueadas e silenciadas.
-- Nas listas, o menu da lista ganha "Desativar/Ativar Retweets" (a preferência global fica salva e é sincronizada entre abas).
+- Nas listas, o menu da lista ganha "Desativar/Ativar Retweets", também pelo teclado (a preferência global fica salva e é sincronizada entre abas).
 - Na página de citações de um tweet, esconde o tweet citado repetido.
 
 **Correções do X**
@@ -25,12 +25,16 @@ A partir da 3.0, funciona só na interface nova do X. Quem ainda estiver na anti
 
 **Interface**
 - Fonte normal nos menus suspensos e botões Seguir/Seguindo monocromáticos, sem inversão.
-- Mostra conteúdo sensível sem o aviso e sem o desfoque do X.
+- Mostra conteúdo sensível sem o aviso e sem o desfoque do X. A verificação de idade do X continua valendo.
 - Esconde a barra lateral, o conteúdo do Explorar, sugestões do "Descobrir" e o botão de escrever tweet.
 - Esconde o botão Compartilhar, o trocador de contas e os itens Seguir, Creator Studio, Business, Anúncios e Criar Espaço.
-- O menu "Mais" dá lugar a Listas e Configurações direto na barra lateral.
+- O menu "Mais" dá lugar a Listas, Comunidades e Configurações direto na barra lateral. As Notas da Comunidade, que só tinham link nesse menu, continuam em `x.com/i/communitynotes`.
 - Esconde a gaveta de mensagens e o botão flutuante do Grok no canto da janela; na busca, some a caixa "Try searching for…" enquanto o campo está vazio.
-- Uma margem à direita separa o conteúdo da borda da janela.
+- Uma margem à direita separa o conteúdo da borda da janela, a partir de 768 px.
+
+**Onde funciona**
+
+Feita para o Firefox de computador, 142 ou superior; no Android ela não foi testada. Os textos da própria Truiter estão em português e inglês. Com o X em outro idioma, ela reconhece os avisos pelos textos do próprio X.
 
 **Ainda sem equivalente na interface nova**
 
@@ -58,15 +62,18 @@ Para testar o pacote no Firefox 142 ou superior com uma página local, instale
 `tests/requirements.txt` em um ambiente virtual e execute `python3 tests/firefox.py`
 após o build. A variável `TRUITER_FIREFOX` pode apontar para outro binário do Firefox.
 
-Antes de assinar, incremente a versão em `manifest.json`. Para a AMO, execute
-`sh tools/release.sh sign --channel=listed` com as credenciais configuradas via
-`WEB_EXT_API_KEY` e `WEB_EXT_API_SECRET`, e anexe o ZIP de fontes. Use
-`--channel=unlisted` para distribuição própria.
+Uma mudança em `manifest.json` na `main` publica na AMO (`.github/workflows/amo.yml`):
+primeiro rodam todos os testes, depois outro job, o único com as chaves, assina e envia o
+pacote, as fontes, e o resumo e a descrição de `loja/amo.json`. Esse job usa o ambiente `amo`
+do GitHub; configure aprovação obrigatória nele para que nada saia sem o seu aval.
+Antes, incremente a versão em `manifest.json`. Para assinar na mão, execute
+`sh tools/release.sh sign --channel=listed` com `WEB_EXT_API_KEY` e `WEB_EXT_API_SECRET`,
+ou `--channel=unlisted` para distribuição própria.
 
 ## Atualizar a partir do original
 
-`sh tools/update.sh` reconstrói a partir do commit fixado em `tools/upstream-commit`.
-Para atualizar o upstream, execute `sh tools/update.sh <commit>` ou
+`sh tools/update.sh` reconstrói a partir de `tools/upstream.js`, cópia do original no commit
+de `tools/upstream-commit`, sem precisar da rede. Para atualizar as duas coisas, execute `sh tools/update.sh <commit>` ou
 `sh tools/update.sh main` e revise o resultado. O processo tira o que não
 serve à Truiter e encaixa `tools/truiter.js` (`tools/pre.py`), e depois aplica as
 preferências de `tools/prune.mjs`. Se o original mudar um trecho que a Truiter altera

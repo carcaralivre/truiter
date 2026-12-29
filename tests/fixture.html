@@ -77,7 +77,7 @@ function renderNav() {
 }
 
 function tweet(id, {author = 'someone', social = '', body = 'Tweet ' + id} = {}) {
-  const content = `<div>${body}</div><div role="group"><div data-engagement-action="like"><button aria-label="Like"></button></div><div data-engagement-action="share"><button>Share</button></div></div>`;
+  const content = `<div class="whitespace-pre-wrap wrap-anywhere">${body}</div><div class="media"></div><div role="group"><div data-engagement-action="like"><button aria-label="Like"></button></div><div data-engagement-action="share"><button>Share</button></div></div>`;
   return `<div data-href="/${author}/status/${id}" data-navigation-stop tabindex="0"><article>${social ? `<div><svg data-icon="${social}"></svg></div><article>${content}</article>` : content}</article></div>`;
 }
 const AD = tweet(20, {body: '<a href="https://t.co/x" target="_blank"><div>Ad from example.org</div></a>'});
@@ -156,8 +156,16 @@ function portal(html) {
 }
 function showMenu(trigger, items) {
   const node = portal(`<div data-slot="xds-menu-content" role="menu" aria-labelledby="${trigger}">${items.map(([label, icon]) =>
-    `<div data-slot="xds-menu-item" role="menuitem" id="item-${icon}"><svg data-icon="${icon}"><path d="M0 0"/></svg><div>${label}</div></div>`).join('')}</div>`);
-  node.addEventListener('keydown', event => { if (event.key === 'Escape') node.remove(); });
+    `<div data-slot="xds-menu-item" role="menuitem" tabindex="-1" id="item-${icon}"><svg data-icon="${icon}"><path d="M0 0"/></svg><div>${label}</div></div>`).join('')}</div>`);
+  // Like X's, it only knows about its own items.
+  const own = [...node.querySelectorAll('[role=menuitem]')];
+  node.addEventListener('keydown', event => {
+    if (event.key === 'Escape') node.remove();
+    const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    const next = {Home: own[0], End: own.at(-1)}[event.key] ?? (step && own.at((own.indexOf(document.activeElement) + step) % own.length));
+    if (next) { event.preventDefault(); next.focus(); }
+  });
+  own[0].focus();
   return node;
 }
 function showBlockMenu(account, dialogAccount) {

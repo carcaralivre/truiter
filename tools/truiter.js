@@ -1,8 +1,9 @@
 //#region Truiter settings
 /** The only setting which isn't fixed when script.js is generated. */
 const settings = {hideListRetweets: false}
-/** Replaced once the page is being processed. */
+/** Both are replaced once the page is being processed. */
 let listRetweetsChanged = () => {}
+let tearDown = () => {}
 
 // Follow the snapshot published by the isolated content script (content.js).
 async function watchListRetweets() {
@@ -20,18 +21,50 @@ async function watchListRetweets() {
     settings.hideListRetweets = hide
     listRetweetsChanged()
   }
-  new MutationObserver(read).observe($settings, {childList: true, characterData: true, subtree: true})
-  read()
+  observeElement($settings, read, {
+    leading: true, name: 'settings', observers: globalObservers,
+  }, {childList: true, characterData: true, subtree: true})
 }
 
+// When Truiter is updated, Firefox starts the new version in the tabs which are
+// already open, where this one would otherwise go on working next to it.
+const REPLACE_EVENT = 'truiter:replace-script'
+document.dispatchEvent(new Event(REPLACE_EVENT))
+document.addEventListener(REPLACE_EVENT, () => {
+  enabled = false
+  listRetweetsChanged = () => {}
+  tearDown()
+  disconnectObservers(modalObservers, 'modal')
+  disconnectObservers(pageObservers, 'page')
+  disconnectObservers(globalObservers, 'global')
+}, {once: true})
+
 watchListRetweets()
+//#endregion
+
+//#region X's texts
+let xCatalog = null
+
+/**
+ * X's own translation of one of its texts, in the languages which Truiter has no
+ * texts for. X uses the English text as the key.
+ * @param {string} text
+ * @returns {string | undefined}
+ */
+function getXString(text) {
+  xCatalog ||= findRouter()?.options?.context?.i18n
+  let namespace = [xCatalog?.options?.defaultNS].flat()[0]
+  let translation = xCatalog?.getResource?.(xCatalog.language, namespace, text)
+  return typeof translation == 'string' ? translation : undefined
+}
 //#endregion
 
 //#region Account location
 // Replaces upstream's version: it asks X to stop for a while when X says there
 // have been too many requests, and knows more than one id for the query.
 const getAccountLocation = (() => {
-  // The id X's own code uses changes with its releases; older ones tend to last
+  // The id X's own code uses changes with its releases; older ones tend to last.
+  // The one which last worked goes first.
   let queryIds = ['ysRHzREnu4E91WyHK0TzZw', 'bRnrA7UOXQ6H9sQwe9202Q']
   let cache = new Map()
   let pausedUntil = 0
@@ -43,7 +76,7 @@ const getAccountLocation = (() => {
     let variables = encodeURIComponent(JSON.stringify({
       screenName, __relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider: true,
     }))
-    for (let id of queryIds) {
+    for (let id of [...queryIds]) {
       let response = await fetch(`https://api.x.com/graphql/${id}/AboutAccountQuery?variables=${variables}`, {
         credentials: 'include',
         headers: {
@@ -62,7 +95,7 @@ const getAccountLocation = (() => {
         return null
       }
       if (response.ok) {
-        queryIds = [id]
+        queryIds = [id, ...queryIds.filter(other => other != id)]
         return (await response.json()).data?.user_result_by_screen_name?.result?.about_profile || null
       }
       // An unknown query
@@ -71,8 +104,17 @@ const getAccountLocation = (() => {
     return null
   }
 
+  /**
+   * X makes the same request in "About this account", with its current id.
+   * @param {string} url
+   */
+  getAccountLocation.learn = url => {
+    let id = /^https:\/\/api\.x\.com\/graphql\/([\w-]+)\/AboutAccountQuery(?:\?|$)/.exec(url)?.[1]
+    if (id && !queryIds.includes(id)) queryIds = [id, ...queryIds]
+  }
+
   /** @param {string} screenName */
-  return function getAccountLocation(screenName) {
+  function getAccountLocation(screenName) {
     if (!/^[a-zA-Z\d_]{1,20}$/.test(screenName)) return Promise.resolve(null)
     let now = Date.now()
     for (let [key, {created}] of cache) {
@@ -87,6 +129,8 @@ const getAccountLocation = (() => {
     cache.set(key, {created: now, promise})
     return promise
   }
+
+  return getAccountLocation
 })()
 //#endregion
 // --- xweb ---
@@ -142,8 +186,33 @@ function refreshListRetweets() {
 }
 
 /**
+ * X gives up on a response which takes more than 10 seconds to start, so give it
+ * the response right away and change the data once X reads it.
+ * @param {Response} response
+ * @param {string} url
+ */
+function patchXwebResponse(response, url) {
+  if (!response.ok || !/^https:\/\/api\.x\.com\/graphql\/[^/?]+\/[^/?]+(?:\?|$)/.test(url) ||
+      !/\bapplication\/json\b/i.test(response.headers.get('content-type') || '')) return response
+  return patchResponseBody(response)
+}
+
+/** @param {Response} response */
+function patchResponseBody(response) {
+  let {clone, text} = response
+  return Object.defineProperties(response, {
+    clone: {value: () => patchResponseBody(clone.call(response))},
+    json: {value: async () => parseXwebResponse(await text.call(response))},
+    text: {value: async () => {
+      let original = await text.call(response)
+      return SENSITIVE_RE.test(original) ? JSON.stringify(parseXwebResponse(original)) : original
+    }},
+  })
+}
+
+/**
  * Adds "Turn off/on Retweets" to the menu in a List's header. content.js stores
- * the preference, and only for real clicks.
+ * the preference, and only for real clicks and key presses.
  * @param {Element} $portal
  */
 function addListRetweetsMenuItem($portal) {
@@ -182,12 +251,35 @@ function addListRetweetsMenuItem($portal) {
 
   for (let name of ['id', 'href', 'target', 'data-highlighted', 'aria-haspopup', 'aria-expanded']) $item.removeAttribute(name)
   $item.setAttribute('data-truiter-list-retweets', '')
-  $item.addEventListener('click', event => {
+  $item.tabIndex = -1
+  /** @param {Event} event */
+  function onSelect(event) {
     event.preventDefault()
     event.stopPropagation()
     if (!event.isTrusted) return
     $menu.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', bubbles: true, cancelable: true}))
+  }
+  $item.addEventListener('click', onSelect)
+  $item.addEventListener('keydown', event => {
+    if (event.key == 'Enter' || event.key == ' ') onSelect(event)
   })
+  // X's menu doesn't know about this item: take over the keys which go to it or
+  // leave it, and leave the rest to X.
+  $menu.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    let $items = /** @type {HTMLElement[]} */ (Array.from($menu.querySelectorAll('[data-slot="xds-menu-item"]')))
+    let current = $items.indexOf(/** @type {HTMLElement} */ (document.activeElement))
+    let $next = {
+      ArrowDown: $items[(current + 1) % $items.length],
+      ArrowUp: $items.at(current == -1 ? -1 : current - 1),
+      Home: $items[0],
+      End: $items.at(-1),
+    }[event.key]
+    if (!$next || $next != $item && $items[current] != $item) return
+    event.preventDefault()
+    event.stopPropagation()
+    $next.focus()
+  }, true)
   $template.before($item)
 }
 //#endregion

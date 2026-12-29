@@ -2,8 +2,7 @@
    for Twitter CSS). The page classes on <body> come from script.js. */
 
 /* On the pages where script.js hides the sidebar, use the whole window instead
-   of X's centred 1280px, but keep the content off the right edge. X's own
-   border closes the column. */
+   of X's centred 1280px. X's own border closes the column. */
 @media (min-width: 512px) {
   body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] {
     max-width: none !important;
@@ -11,10 +10,20 @@
   body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] > div:has(> [data-app-frame-nav]) {
     grid-template-columns: auto minmax(0, 1fr) !important;
   }
+}
+
+/* Keep the content off the right edge where there's room for it. */
+@media (min-width: 768px) {
   body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] div:has(> main) {
     box-sizing: border-box !important;
     padding-inline-end: 70px !important;
   }
+}
+
+/* Media uses the whole width, but keep the text of Tweets at a length which is
+   comfortable to read. Remove this rule for text at full width. */
+main article .whitespace-pre-wrap.wrap-anywhere {
+  max-width: 900px;
 }
 
 /* Explore: no "Try searching for…" box under the field while it is empty.
@@ -30,7 +39,7 @@ body.Explore:has(main form[role="search"] input[data-slot="xds-combobox-input"]:
   display: none !important;
 }
 
-/* "More" is replaced by Lists and Settings, added by nav.js. */
+/* "More" is replaced by Lists, Communities and Settings, added by nav.js. */
 nav:has(> a[href="/home"]):has(> .truiter-nav)
   :is(button[aria-haspopup="menu"], [data-slot="xds-menu-trigger"]):not(:has(.x-avatar)) {
   display: none !important;
@@ -47,6 +56,9 @@ nav:has(> a[href="/home"]):has(> .truiter-nav)
 [data-truiter-list-retweets] {
   cursor: pointer;
 }
-[data-truiter-list-retweets]:hover {
+[data-truiter-list-retweets]:is(:hover, :focus) {
   background-color: var(--x-btn-ghost-hover) !important;
+}
+[data-slot="xds-menu-content"]:has([data-truiter-list-retweets]:focus) [data-highlighted] {
+  background-color: transparent !important;
 }

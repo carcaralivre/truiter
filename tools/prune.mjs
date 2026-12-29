@@ -48,7 +48,6 @@ const FOLD = {
   hideSortRepliesMenu: false,
   // The old grid of photos instead of the carousel (was revertMediaCarousel)
   tweetMediaGrid: true,
-  unblurSensitiveContent: true,
   disableVideoScrolling: false,
   disableVideoLooping: false,
   bypassMediaContextMenu: false,
@@ -238,6 +237,17 @@ while (changed) {
         let {left, right, operator} = path.node
         if (!isConst(left)) {
           // x && true / x || false in a test position keep their meaning as x's truthiness
+          // x && true / x || false for a boolean x, or x && true && y, are x or x && y
+          if (isConst(right) && (operator == '&&' && value(path.get('right')) === true || operator == '||' && value(path.get('right')) === false) &&
+              (isBoolean(left, path.scope) || path.parentPath.isLogicalExpression({operator: '&&', left: path.node}) && operator == '&&')) {
+            path.replaceWith(left); changed = true
+            return
+          }
+          // x && false for a boolean x
+          if (operator == '&&' && t.isBooleanLiteral(right, {value: false}) && isPure(left) && isBoolean(left, path.scope)) {
+            path.replaceWith(right); changed = true
+            return
+          }
           if (isConst(right) && (path.parentPath.isIfStatement({test: path.node}) || path.parentPath.isConditionalExpression({test: path.node}) || path.parentPath.isUnaryExpression({operator: '!'}) || path.parentPath.isLogicalExpression())) {
             let rv = value(path.get('right'))
             if (operator == '&&' && rv && isTestContext(path)) { path.replaceWith(left); changed = true }
@@ -257,6 +267,11 @@ while (changed) {
     },
     ConditionalExpression: {
       exit(path) {
+        // x ? y : y
+        if (isPure(path.node.test) && isConst(path.node.consequent) && t.isNodesEquivalent(path.node.consequent, path.node.alternate)) {
+          path.replaceWith(path.node.consequent); changed = true
+          return
+        }
         if (!isConst(path.node.test)) return
         path.replaceWith(value(path.get('test')) ? path.node.consequent : path.node.alternate); changed = true
       },
@@ -428,6 +443,17 @@ function isTestContext(path) {
   return p.isIfStatement({test: path.node}) || p.isConditionalExpression({test: path.node}) || p.isUnaryExpression({operator: '!'}) || (p.isLogicalExpression() && isTestContext(p))
 }
 
+// Has true or false as its value, whatever its operands are.
+function isBoolean(node, scope) {
+  if (t.isIdentifier(node)) {
+    let binding = scope.getBinding(node.name)
+    return Boolean(binding?.constant && binding.path.isVariableDeclarator() && binding.path.node.init && isBoolean(binding.path.node.init, binding.path.scope))
+  }
+  return t.isBooleanLiteral(node) || t.isUnaryExpression(node, {operator: '!'}) ||
+    (t.isBinaryExpression(node) && ['==', '!=', '===', '!==', '<', '>', '<=', '>='].includes(node.operator)) ||
+    (t.isLogicalExpression(node) && isBoolean(node.left, scope) && isBoolean(node.right, scope))
+}
+
 function isPure(node) {
   return isConst(node) || t.isIdentifier(node) || t.isArrowFunctionExpression(node) || t.isFunctionExpression(node) ||
     (t.isUnaryExpression(node, {operator: '!'}) && isPure(node.argument)) ||
@@ -437,7 +463,7 @@ function isPure(node) {
 
 function isRemovableInit(init) {
   if (t.isTemplateLiteral(init)) return init.expressions.every(isRemovableInit)
-  if (isConst(init) || t.isFunctionExpression(init) || t.isArrowFunctionExpression(init) || t.isRegExpLiteral(init) ||
+  if (isPure(init) || t.isFunctionExpression(init) || t.isArrowFunctionExpression(init) || t.isRegExpLiteral(init) ||
       t.isIdentifier(init)) return true
   if (t.isObjectExpression(init)) {
     return init.properties.every(property =>

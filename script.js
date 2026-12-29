@@ -26,7 +26,6 @@ const locales = {
     TURN_OFF_RETWEETS: 'Turn off Retweets',
     TURN_ON_RETWEETS: 'Turn on Retweets',
     TWEET: 'Tweet',
-    TWEETED: 'Tweeted',
     TWITTER: 'Twitter',
     UNFOLLOW_USER: 'Unfollow @{screenName}',
     VIEW: 'View'
@@ -52,7 +51,6 @@ const locales = {
     TURN_OFF_RETWEETS: 'Desativar Retweets',
     TURN_ON_RETWEETS: 'Ativar Retweets',
     TWEET: 'Tweetar',
-    TWEETED: 'Tweetou',
     UNFOLLOW_USER: 'Deixar de seguir @{screenName}',
     VIEW: 'Ver'
   }
@@ -88,7 +86,7 @@ function formatString(key, placeholder, value) {
  * @param {import("./types").LocaleKey} key
  */
 function getString(key) {
-  return (locales[lang] || locales['en'])[key] || locales['en'][key];
+  return locales[lang]?.[key] || getXString(locales.en[key]) || locales.en[key]
 }
 
 /**
@@ -130,13 +128,13 @@ const Svgs = {
 //#endregion
 
 /** Matches any notification count at the start of the title */
-const TITLE_NOTIFICATION_RE = /^\(\d+\+?\) /;
+const TITLE_NOTIFICATION_RE = /^\(\d+\+?\) /
+let enabled = true
+
 /** @type {boolean} */
 let desktop
 /** @type {boolean} */
 let mobile
-
-let isSafari = navigator.userAgent.includes('Safari/') && !/Chrom(e|ium)\//.test(navigator.userAgent)
 
 /** @type {HTMLHtmlElement} */
 let $html = /** @type {HTMLHtmlElement} */ (document.documentElement)
@@ -160,6 +158,12 @@ let globalObservers = new Map()
 let lastUrlPath = ''
 
 let logObserverDisconnects = true
+
+/**
+ * Observers and pending setup to clean up when the current modal changes.
+ * @type {Map<string, import("./types").Disconnectable>}
+ */
+let modalObservers = new Map()
 
 /**
  * MutationObservers active on the current page, or anything else we want to
@@ -452,7 +456,7 @@ function patchRequests({patchUrl, shouldPatchBody, patchBody, patchResponse}) {
       let method = String(args[0]).toUpperCase()
       let url = String(args[1])
       requests.set(this, {method, url})
-      if (settings) {
+      if (enabled && settings) {
         let patched = patchUrl(method, url)
         if (patched != url) args[1] = patched
       }
@@ -460,14 +464,14 @@ function patchRequests({patchUrl, shouldPatchBody, patchBody, patchResponse}) {
     }
     XMLHttpRequest.prototype.send = function(body) {
       let request = requests.get(this)
-      if (settings && typeof body == 'string' && request && shouldPatchBody(request.method, request.url)) body = patchBody(body)
+      if (enabled && settings && typeof body == 'string' && request && shouldPatchBody(request.method, request.url)) body = patchBody(body)
       return send.call(this, body)
     }
   }
   if (typeof fetch == 'function') {
     let originalFetch = fetch
     globalThis.fetch = function(input, init) {
-      if (!settings) return originalFetch.call(this, input, init)
+      if (!enabled || !settings) return originalFetch.call(this, input, init)
       let request = typeof Request != 'undefined' && input instanceof Request ? input : null
       let url = request ? request.url : String(input)
       let method = String(init?.method || request?.method || 'GET').toUpperCase()
@@ -478,7 +482,7 @@ function patchRequests({patchUrl, shouldPatchBody, patchBody, patchResponse}) {
         let result = request && patchedUrl != url
           ? originalFetch.call(this, new Request(patchedUrl, new Request(request, options)))
           : originalFetch.call(this, patchedUrl != url ? patchedUrl : input, options)
-        return patchResponse ? result.then(response => settings ? patchResponse(response, url, options?.headers ?? request?.headers) : response) : result;
+        return patchResponse ? result.then(response => enabled && settings ? patchResponse(response, url, options?.headers ?? request?.headers) : response) : result
       }
       if (patch && typeof init?.body == 'string') {
         let body = patchBody(init.body)
@@ -487,10 +491,10 @@ function patchRequests({patchUrl, shouldPatchBody, patchBody, patchResponse}) {
       if (patch && request && !Object.hasOwn(init || {}, 'body')) {
         try {
           return request.clone().text().then(body => {
-            if (!settings || !shouldPatchBody(method, url)) return originalFetch.call(this, input, init)
+            if (!enabled || !settings || !shouldPatchBody(method, url)) return originalFetch.call(this, input, init)
             let patched = patchBody(body)
             return send(patched == body ? null : patched)
-          }, () => originalFetch.call(this, input, init));
+          }, () => originalFetch.call(this, input, init))
         } catch { return originalFetch.call(this, input, init) }
       }
       return send(null)
@@ -503,8 +507,9 @@ function patchRequests({patchUrl, shouldPatchBody, patchBody, patchResponse}) {
 //#region Truiter settings
 /** The only setting which isn't fixed when script.js is generated. */
 const settings = {hideListRetweets: false}
-/** Replaced once the page is being processed. */
+/** Both are replaced once the page is being processed. */
 let listRetweetsChanged = () => {}
+let tearDown = () => {}
 
 // Follow the snapshot published by the isolated content script (content.js).
 async function watchListRetweets() {
@@ -522,18 +527,50 @@ async function watchListRetweets() {
     settings.hideListRetweets = hide
     listRetweetsChanged()
   }
-  new MutationObserver(read).observe($settings, {childList: true, characterData: true, subtree: true})
-  read()
+  observeElement($settings, read, {
+    leading: true, name: 'settings', observers: globalObservers,
+  }, {childList: true, characterData: true, subtree: true})
 }
 
+// When Truiter is updated, Firefox starts the new version in the tabs which are
+// already open, where this one would otherwise go on working next to it.
+const REPLACE_EVENT = 'truiter:replace-script'
+document.dispatchEvent(new Event(REPLACE_EVENT))
+document.addEventListener(REPLACE_EVENT, () => {
+  enabled = false
+  listRetweetsChanged = () => {}
+  tearDown()
+  disconnectObservers(modalObservers, 'modal')
+  disconnectObservers(pageObservers, 'page')
+  disconnectObservers(globalObservers, 'global')
+}, {once: true})
+
 watchListRetweets()
+//#endregion
+
+//#region X's texts
+let xCatalog = null
+
+/**
+ * X's own translation of one of its texts, in the languages which Truiter has no
+ * texts for. X uses the English text as the key.
+ * @param {string} text
+ * @returns {string | undefined}
+ */
+function getXString(text) {
+  xCatalog ||= findRouter()?.options?.context?.i18n
+  let namespace = [xCatalog?.options?.defaultNS].flat()[0]
+  let translation = xCatalog?.getResource?.(xCatalog.language, namespace, text)
+  return typeof translation == 'string' ? translation : undefined
+}
 //#endregion
 
 //#region Account location
 // Replaces upstream's version: it asks X to stop for a while when X says there
 // have been too many requests, and knows more than one id for the query.
 const getAccountLocation = (() => {
-  // The id X's own code uses changes with its releases; older ones tend to last
+  // The id X's own code uses changes with its releases; older ones tend to last.
+  // The one which last worked goes first.
   let queryIds = ['ysRHzREnu4E91WyHK0TzZw', 'bRnrA7UOXQ6H9sQwe9202Q']
   let cache = new Map()
   let pausedUntil = 0
@@ -545,7 +582,7 @@ const getAccountLocation = (() => {
     let variables = encodeURIComponent(JSON.stringify({
       screenName, __relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider: true,
     }))
-    for (let id of queryIds) {
+    for (let id of [...queryIds]) {
       let response = await fetch(`https://api.x.com/graphql/${id}/AboutAccountQuery?variables=${variables}`, {
         credentials: 'include',
         headers: {
@@ -564,7 +601,7 @@ const getAccountLocation = (() => {
         return null
       }
       if (response.ok) {
-        queryIds = [id]
+        queryIds = [id, ...queryIds.filter(other => other != id)]
         return (await response.json()).data?.user_result_by_screen_name?.result?.about_profile || null
       }
       // An unknown query
@@ -573,8 +610,17 @@ const getAccountLocation = (() => {
     return null
   }
 
+  /**
+   * X makes the same request in "About this account", with its current id.
+   * @param {string} url
+   */
+  getAccountLocation.learn = url => {
+    let id = /^https:\/\/api\.x\.com\/graphql\/([\w-]+)\/AboutAccountQuery(?:\?|$)/.exec(url)?.[1]
+    if (id && !queryIds.includes(id)) queryIds = [id, ...queryIds]
+  }
+
   /** @param {string} screenName */
-  return function getAccountLocation(screenName) {
+  function getAccountLocation(screenName) {
     if (!/^[a-zA-Z\d_]{1,20}$/.test(screenName)) return Promise.resolve(null)
     let now = Date.now()
     for (let [key, {created}] of cache) {
@@ -589,6 +635,8 @@ const getAccountLocation = (() => {
     cache.set(key, {created: now, promise})
     return promise
   }
+
+  return getAccountLocation
 })()
 //#endregion
 
@@ -631,7 +679,6 @@ const xweb = function() {
     ['TweetEngagement', /^\/[a-zA-Z\d_]{1,20}\/status\/\d+\/(?:retweets|reposts|likes)\/?$/],
   ]
   const PERSISTENT_TAB_PAGES = new Set(['Communities', 'Community', 'History', 'Notifications', 'Profile', 'Search'])
-  const MEDIA_VIEWER_PAGE_TYPES = new Set(['MediaViewer', 'ImmersiveMediaViewer'])
   const ROUTED_MODAL_SELECTORS = new Map([
     ['Settings', () => SETTINGS_MODAL_SELECTOR],
     ['ComposeTweetPage', () => '[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"]'],
@@ -649,7 +696,6 @@ const xweb = function() {
   let userSortedFollowing = false
   let viewerRouter = null
   let wasForYouTabSelected = false
-  let replySortTweetId = ''
   //#endregion
 
   //#region React state functions
@@ -774,6 +820,7 @@ const xweb = function() {
 
   /** @param {string} title */
   function onTitleChange(title, {force = false} = {}) {
+    if (!enabled) return
     title = (title || '').trim()
     let background = getModalBackgroundLocation()
     if (background) {
@@ -844,7 +891,7 @@ const xweb = function() {
   }
 
   function processCurrentPage() {
-    if (!currentPagePath || !document.body) return
+    if (!enabled || !currentPagePath || !document.body) return
     disconnectObservers(pageObservers, 'page')
     $pageMain = document.querySelector('main')
     let type = getPageType(currentPagePath, currentPage)
@@ -854,9 +901,6 @@ const xweb = function() {
     initialPageType = ''
     if (type) document.body.classList.add(type)
     currentPageType = type
-    if (type != 'Tweet' && !MEDIA_VIEWER_PAGE_TYPES.has(getPageType(location.pathname, ''))) {
-      replySortTweetId = ''
-    }
     configureCss.refreshPremium()
     if (configureRedirects()) return
     if (type == 'PremiumSignup') dismissPremiumSignupModal()
@@ -865,11 +909,9 @@ const xweb = function() {
       tweakTweetEngagementPage()
     } else if (type == 'HomeTimeline') {
       tweakHomeTimelinePage()
-    } else if (type == 'ImmersiveMediaViewer') {
-      observeImmersiveVideoFeed()
     } else if (ROUTED_MODAL_SELECTORS.has(type)) {
       tweakRoutedModalPage(type)
-    } else {
+    } else if (type != 'ImmersiveMediaViewer') {
       requestedFollowing = null
       if (type == 'List' || type == 'Profile' || type == 'Trending' || type == 'Community') {
         if (type == 'Profile') observeProfileSubscriptions()
@@ -907,7 +949,6 @@ const xweb = function() {
     selectedHomeTab = ''
     wasForYouTabSelected = false
     viewerRouter = null
-    replySortTweetId = ''
   }
 
   /**
@@ -948,7 +989,7 @@ const xweb = function() {
       $target.appendChild($label)
     }
     getAccountLocation(screenName, 'xweb').then(location => {
-      if (cancelled || !$target.isConnected || !isCurrent() || !location?.account_based_in) return
+      if (cancelled || !enabled || !$target.isConnected || !isCurrent() || !location?.account_based_in) return
       if (focused) {
         $label = document.createElement('span')
         $label.className = 'cpft-account-location text-body text-secondary'
@@ -1009,6 +1050,10 @@ const xweb = function() {
     }
 
     return function configureBlueChecks() {
+      if (!enabled) {
+        globalObservers.get(name)?.disconnect()
+        return
+      }
       if (globalObservers.has(name)) {
         update()
         return
@@ -1030,6 +1075,10 @@ const xweb = function() {
 
   function configureFastBlock() {
     let name = 'fast block clicks'
+    if (!enabled) {
+      globalObservers.get(name)?.disconnect()
+      return
+    }
     if (globalObservers.has(name)) return
     let attempt = null
     function cancel() {
@@ -1041,7 +1090,7 @@ const xweb = function() {
     }
     function onClick(event) {
       cancel()
-      if (event.button != 0) return
+      if (!enabled || event.button != 0) return
       let $item = event.target?.closest?.('[data-slot="xds-menu-item"]')
       if (!$item?.querySelector('svg[data-icon="icon-block"]') || $item.getAttribute('aria-disabled') == 'true') return
       let text = $item.textContent.trim()
@@ -1053,7 +1102,7 @@ const xweb = function() {
       getElement('[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"] [data-slot="xds-modal-footer-actions"] > button[data-slot="xds-button"].bg-btn-destructive', {
         name: 'block confirmation', observers: pageObservers,
       }).then($button => {
-        if (!$button || attempt != token || !$button.isConnected) return
+        if (!$button || attempt != token || !enabled || !$button.isConnected) return
         attempt = null
         let $dialog = $button.closest('[role="dialog"]')
         let heading = $dialog.querySelector('h2')?.textContent || ''
@@ -1080,7 +1129,7 @@ const xweb = function() {
     let homePath = /^\/(?:home\/?)?$/
 
     function redirectedPath(path) {
-      if (typeof path != 'string') return null
+      if (!enabled || typeof path != 'string') return null
       if (followersPath.test(path)) {
         return path.replace(/verified_followers\/?$/, 'followers')
       }
@@ -1088,6 +1137,10 @@ const xweb = function() {
     }
 
     return function configureRouterNavigation() {
+      if (!enabled) {
+        globalObservers.get(name)?.disconnect()
+        return false
+      }
       let nextRouter = findRouter()
       if (!nextRouter) return false
       if (nextRouter == router) return redirect()
@@ -1148,7 +1201,7 @@ const xweb = function() {
   const dismissPremiumSignupModal = (() => {
     let dismissed = new WeakSet()
     return function dismissPremiumSignupModal() {
-      if (!/^\/i\/premium_sign_up\/?$/.test(location.pathname)) return
+      if (!enabled || !/^\/i\/premium_sign_up\/?$/.test(location.pathname)) return
       let $surface = document.querySelector('[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"].x-commerce-modal[data-open]')
       if (!$surface || dismissed.has($surface)) return
       let $portal = $surface.closest('[data-base-ui-portal]')
@@ -1319,7 +1372,8 @@ const xweb = function() {
               checkedFollowingMenus.add($menu)
               if (!userSortedFollowing && $recent.getAttribute('aria-checked') != 'true') $recent.click()
               $menu.addEventListener('click', event => {
-                if (!/** @type {Element} */ (event.target)?.closest?.('[role="menuitemradio"]')) return
+                if (!enabled ||
+                    !/** @type {Element} */ (event.target)?.closest?.('[role="menuitemradio"]')) return
                 userSortedFollowing = true
               }, true)
             }
@@ -1368,6 +1422,7 @@ const xweb = function() {
 
     function observePortals() {
       globalObservers.get(name)?.disconnect()
+      if (!enabled) return
       observer = observeElement(document.body || document.documentElement, update, name)
       globalObservers.set(name, {name, disconnect() {
         observer?.disconnect()
@@ -1390,20 +1445,6 @@ const xweb = function() {
 
 
   function observePageChanges() {
-    // Home links include both the desktop logo/navigation and mobile bottom nav
-    function onHomeClick(event) {
-      if (event.button != 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-      if (!event.target?.closest?.('a[href="/home"]')) return
-    }
-    document.addEventListener('click', onHomeClick, true)
-    globalObservers.set('Home navigation', {
-      name: 'Home navigation',
-      disconnect() {
-        document.removeEventListener('click', onHomeClick, true)
-        globalObservers.delete('Home navigation')
-      },
-    })
-
     let $title = null
     observeElement(document.head || document.documentElement, () => {
       let $nextTitle = document.querySelector('head > title')
@@ -1453,11 +1494,10 @@ const xweb = function() {
 
   /** @param {boolean} following */
   function getFollowButtonSelector(following) {
-    let labels = locales[lang] || locales.en
     // English is also needed when a native catalog falls back to its source keys
     let templates = following
-      ? [labels.UNFOLLOW_USER, labels.FOLLOWING_USER, locales.en.UNFOLLOW_USER, locales.en.FOLLOWING_USER]
-      : [labels.FOLLOW_USER, labels.FOLLOW_BACK_USER, locales.en.FOLLOW_USER, locales.en.FOLLOW_BACK_USER]
+      ? [getString('UNFOLLOW_USER'), getString('FOLLOWING_USER'), locales.en.UNFOLLOW_USER, locales.en.FOLLOWING_USER]
+      : [getString('FOLLOW_USER'), getString('FOLLOW_BACK_USER'), locales.en.FOLLOW_USER, locales.en.FOLLOW_BACK_USER]
     let selectors = []
     for (let template of new Set(templates)) {
       if (!template) continue
@@ -1479,6 +1519,11 @@ const xweb = function() {
     let workExperience = null
 
     function configureCss() {
+      if (!enabled) {
+        $style?.remove()
+        $style = null
+        return
+      }
       premium = viewerHasPremium()
       workExperience = viewerCanAddWorkExperience()
 
@@ -1858,7 +1903,7 @@ const xweb = function() {
       }
     }
     configureCss.refreshPremium = () => {
-      if (premium !== viewerHasPremium() || workExperience !== viewerCanAddWorkExperience()) configureCss()
+      if (enabled && (premium !== viewerHasPremium() || workExperience !== viewerCanAddWorkExperience())) configureCss()
     }
     return configureCss
   })()
@@ -1916,8 +1961,33 @@ const xweb = function() {
   }
 
   /**
+   * X gives up on a response which takes more than 10 seconds to start, so give it
+   * the response right away and change the data once X reads it.
+   * @param {Response} response
+   * @param {string} url
+   */
+  function patchXwebResponse(response, url) {
+    if (!response.ok || !/^https:\/\/api\.x\.com\/graphql\/[^/?]+\/[^/?]+(?:\?|$)/.test(url) ||
+        !/\bapplication\/json\b/i.test(response.headers.get('content-type') || '')) return response
+    return patchResponseBody(response)
+  }
+
+  /** @param {Response} response */
+  function patchResponseBody(response) {
+    let {clone, text} = response
+    return Object.defineProperties(response, {
+      clone: {value: () => patchResponseBody(clone.call(response))},
+      json: {value: async () => parseXwebResponse(await text.call(response))},
+      text: {value: async () => {
+        let original = await text.call(response)
+        return SENSITIVE_RE.test(original) ? JSON.stringify(parseXwebResponse(original)) : original
+      }},
+    })
+  }
+
+  /**
    * Adds "Turn off/on Retweets" to the menu in a List's header. content.js stores
-   * the preference, and only for real clicks.
+   * the preference, and only for real clicks and key presses.
    * @param {Element} $portal
    */
   function addListRetweetsMenuItem($portal) {
@@ -1956,12 +2026,35 @@ const xweb = function() {
 
     for (let name of ['id', 'href', 'target', 'data-highlighted', 'aria-haspopup', 'aria-expanded']) $item.removeAttribute(name)
     $item.setAttribute('data-truiter-list-retweets', '')
-    $item.addEventListener('click', event => {
+    $item.tabIndex = -1
+    /** @param {Event} event */
+    function onSelect(event) {
       event.preventDefault()
       event.stopPropagation()
       if (!event.isTrusted) return
       $menu.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', bubbles: true, cancelable: true}))
+    }
+    $item.addEventListener('click', onSelect)
+    $item.addEventListener('keydown', event => {
+      if (event.key == 'Enter' || event.key == ' ') onSelect(event)
     })
+    // X's menu doesn't know about this item: take over the keys which go to it or
+    // leave it, and leave the rest to X.
+    $menu.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      let $items = /** @type {HTMLElement[]} */ (Array.from($menu.querySelectorAll('[data-slot="xds-menu-item"]')))
+      let current = $items.indexOf(/** @type {HTMLElement} */ (document.activeElement))
+      let $next = {
+        ArrowDown: $items[(current + 1) % $items.length],
+        ArrowUp: $items.at(current == -1 ? -1 : current - 1),
+        Home: $items[0],
+        End: $items.at(-1),
+      }[event.key]
+      if (!$next || $next != $item && $items[current] != $item) return
+      event.preventDefault()
+      event.stopPropagation()
+      $next.focus()
+    }, true)
     $template.before($item)
   }
   //#endregion
@@ -1980,7 +2073,6 @@ const xweb = function() {
     let expanded = new Set()
     let pending = new Set()
     let frame = null
-    let scope = null
 
     function clear($carousel) {
       let record = records.get($carousel)
@@ -2069,7 +2161,7 @@ const xweb = function() {
 
     function flush() {
       frame = null
-      if (!isCurrent()) return
+      if (!enabled || !isCurrent()) return
       observer.disconnect()
       for (let $item of pending) if (rows.has($item) && $container.contains($item)) processItem($item)
       pending.clear()
@@ -2110,13 +2202,6 @@ const xweb = function() {
       update($items, changedItems) {
         queueItems(observer.takeRecords())
         observer.disconnect()
-        let nextScope = timelineId.startsWith('urt:home:following:') ? false : false
-        let scopeChanged = scope != nextScope
-        if (scopeChanged) {
-          for (let $carousel of records.keys()) clear($carousel)
-          expanded.clear()
-          scope = nextScope
-        }
         let mounted = new Set($items)
         for (let [$item, carousels] of rows) {
           if (mounted.has($item)) continue
@@ -2125,7 +2210,7 @@ const xweb = function() {
           pending.delete($item)
         }
         for (let $item of $items) {
-          if (!scopeChanged && rows.has($item) && !changedItems.has($item) && !pending.has($item)) continue
+          if (rows.has($item) && !changedItems.has($item) && !pending.has($item)) continue
           if (!rows.has($item) && !$item.querySelector('article')) continue
           processItem($item)
         }
@@ -2143,7 +2228,7 @@ const xweb = function() {
         pending.clear()
         expanded.clear()
       },
-    };
+    }
   }
 
   /** @param {Element} $item */
@@ -2193,12 +2278,6 @@ const xweb = function() {
       cleanupFocused = $article ? tweakFocusedTweet($observedCard, tweetPath, readState) : null
     }
 
-    /** @type {Record<string, import("./types").TimelineItemType>} */
-    let replyTypes = {
-      '#icon-verified-premium-color': 'BLUE_REPLY',
-      '#icon-verified-business-color': 'BUSINESS_REPLY',
-      '#icon-verified-government-color': 'GOVERNMENT_REPLY',
-    }
     return function processIndividualTweetTimelineItems($items, id, changedItems) {
       let processed = 0
       let $nextTimeline = $items[0]?.closest(':is([id^="urt:conversation:"], [data-cpft-timeline^="urt:conversation:"])')
@@ -2214,15 +2293,6 @@ const xweb = function() {
         let index = Number($focused.closest('li[data-index]').getAttribute('data-index'))
         focusedIndex = Number.isInteger(index) && index >= 0 ? index : null
       }
-      let ids = new Set(focusedId ? [focusedId] : [])
-      for (let $item of $items) {
-        let $content = getTimelineItemContent($item)
-        let path = $content.getAttribute('data-href') || $content.children[0]?.getAttribute('data-href') || ''
-        let id = /\/status\/(\d+)/.exec(path)?.[1]
-        if (id) ids.add(id)
-      }
-      let state = null
-      let opId = state?.authors.get(focusedId)?.id
       for (let $item of $items) {
         let cached = classifications.get($item)
         let changed = !cached || changedItems.has($item)
@@ -2236,7 +2306,7 @@ const xweb = function() {
           processed++
           $item.removeAttribute('data-item-type')
           $item.classList.remove('HiddenAd')
-          $item.classList.toggle('HiddenTweet', type == 'DISCOVER_MORE' ? true : true)
+          $item.classList.toggle('HiddenTweet', true)
           syncNavigationStops($item)
           if (type == 'DISCOVER_MORE') {
             for (let $tweet of $item.querySelectorAll('[data-href]:has(> article)')) {
@@ -2252,7 +2322,6 @@ const xweb = function() {
         if (changed) {
           cached.tweetType = type == 'THREAD' ? getTweetType($tweet) : type
           cached.unavailable = processUnavailableTweetContent($item, $tweet || $item)
-          cached.isAi = false
         }
         processTweet($item, cached, $tweet, changed)
       }
@@ -2266,7 +2335,7 @@ const xweb = function() {
         if ($focused) {
           $observedCard = $focused
           focusedObserver = observeElement($focused, () => {
-            if ($observedCard == $focused && $focused.isConnected && syncPageUrl()) updateFocused()
+            if (enabled && $observedCard == $focused && $focused.isConnected && syncPageUrl()) updateFocused()
           }, 'focused tweet content')
         }
       }
@@ -2276,59 +2345,19 @@ const xweb = function() {
       function processTweet($item, cached, $tweet, changed) {
         let type = cached.tweetType
         let unavailable = cached.unavailable
-        let match = /^\/([a-zA-Z\d_]{1,20})\/status\/(\d+)/.exec($tweet?.getAttribute('data-href') || '')
-        let author = match?.[1]?.toLowerCase()
-        let user = state?.authors.get(match?.[2])
-        let isOp = author == op || (opId != null && user?.id == opId)
-        let isUser = state && ((user?.id != null && user.id == state.viewer.id) ||
-          (author && author == state.viewer.screenName?.toLowerCase()))
         let index = Number($item.closest('li[data-index]').getAttribute('data-index'))
         // VerticalConversation wraps replies - ancestors and the focus are individual cards
         let $content = getTimelineItemContent($item)
         let replyGroup = Boolean(matchesConversation && !$item.hasAttribute('data-href') &&
           ($content.hasAttribute('data-href') || $content.children[0]?.matches('[data-href]:has(> article)')))
         let reply = focusedIndex != null ? index > focusedIndex : replyGroup
-        let context = JSON.stringify([reply, isOp, isUser, user])
-        if (!changed && cached.context == context) return
-        cached.context = context
+        if (!changed && cached.reply == reply) return
+        cached.reply = reply
         processed++
-        let isAi = cached.isAi
-        let own = isUser || (false)
         let hidden = unavailable && reply
         hidden ||= type == 'PREMIUM_UPSELL'
-        hidden ||= false
-
-        // Exempt ancestors/focus and groups whose initial reply is by OP/self
-        if (reply && author && !isOp && !isUser && ['TWEET', 'QUOTE_TWEET'].includes(type)) {
-          if (user?.verifiedType == 'Business') type = 'BUSINESS_REPLY'
-          else if (user?.verifiedType == 'Government') type = 'GOVERNMENT_REPLY'
-          else if (user?.blueVerified === true) type = 'BLUE_REPLY'
-          else if (user?.blueVerified == null && user?.verifiedType == null) {
-            if (cached.badgeType === undefined) {
-              cached.badgeType = null
-              let $article = $tweet?.querySelector(':scope > article')
-              let $header = $article?.querySelector(':is([class~="@container/post"], [class~="@container/post-actions"])')
-              for (let $badge of $header?.querySelectorAll('use[href^="#icon-verified-"]') || []) {
-                // Match the reply author's badge in its own article
-                if ($badge.closest('article') != $article) continue
-                let verifiedType = replyTypes[$badge.getAttribute('href')]
-                if (verifiedType) {
-                  cached.badgeType = verifiedType
-                  break
-                }
-              }
-            }
-            type = cached.badgeType || type
-          }
-          if (!hidden && state && user && ['BLUE_REPLY', 'BUSINESS_REPLY', 'GOVERNMENT_REPLY'].includes(type) &&
-              false) {
-            hidden = true
-          }
-        }
-        $item.removeAttribute('data-item-type');
-        // Paid partnerships preserve focus/ancestor context - ad placements always hide
-        let ad = type == 'PROMOTED_TWEET' || false
-        $item.classList.toggle('HiddenAd', ad)
+        $item.removeAttribute('data-item-type')
+        $item.classList.toggle('HiddenAd', type == 'PROMOTED_TWEET')
         $item.classList.toggle('HiddenTweet', hidden)
         syncNavigationStops($item)
       }
@@ -2458,7 +2487,7 @@ const xweb = function() {
       let $content = getTimelineItemContent($item)
       let $tweet = type == 'THREAD' ? $content.children[0] : $content
       $item.removeAttribute('data-item-type')
-      let ad = type == 'PROMOTED_TWEET' || false
+      let ad = type == 'PROMOTED_TWEET'
       // Grouped threads follow their initial tweet's shared-content setting
       let tweetType = type == 'THREAD' ? getTweetType($tweet) : type
       let hidden = shouldHideTimelineTweet(tweetType, timelineId)
@@ -2520,29 +2549,23 @@ const xweb = function() {
   /** @param {import("./types").TimelineItemType | null} type */
   function shouldHideTimelineTweet(type, timelineId) {
     let retweet = type == 'RETWEET' || type == 'RETWEETED_QUOTE_TWEET'
-    let quote = type == 'QUOTE_TWEET' || type == 'RETWEETED_QUOTE_TWEET'
     if (retweet) {
       if (timelineId.startsWith('urt:reposts:')) return false
       if (timelineId.startsWith('urt:list-tweets:')) return settings.hideListRetweets
       if (currentPageType == 'Profile') return false;
     }
     return currentPageType == 'HomeTimeline' &&
-      (retweet && true || quote && false);
+      (retweet);
   }
   //#endregion
 
   //#region Page observers
-  function observeImmersiveVideoFeed() {
-    let name = 'immersive video feed'
-    pageObservers.get(name)?.disconnect();
-  }
-
   async function observeProfileSubscriptions() {
     let $main = /** @type {HTMLElement} */ (document.querySelector('main'))
     if (!$main) return
     let selector = '[class*="--profile-avatar-size:"]'
     let $header = await getElement(selector, {context: $main, name: 'profile header', observers: pageObservers})
-    if (!$header?.isConnected || currentPageType != 'Profile' || !syncPageUrl()) return
+    if (!$header?.isConnected || !enabled || currentPageType != 'Profile' || !syncPageUrl()) return
     let name = 'profile subscriptions'
     pageObservers.get(name)?.disconnect()
     let $container = $header.parentElement
@@ -2661,7 +2684,7 @@ const xweb = function() {
   function observeNotificationClasses($list, timelineId, {isCurrent, onRestore}) {
     let hiddenClasses = new Map()
     let observer = new MutationObserver(() => {
-      if (!isCurrent()) return
+      if (!enabled || !isCurrent()) return
       if (restore()) onRestore()
     })
 
@@ -2721,7 +2744,7 @@ const xweb = function() {
         context: $timeline, name: 'timeline list', observers: waits,
         mutationObserverOptions: {childList: true},
       }).then($found => {
-        if (!cancelled && $found && $timeline.isConnected && isCurrent()) {
+        if (!cancelled && $found && enabled && $timeline.isConnected && isCurrent()) {
           cleanupRows = observeTimelineItems($timeline, timelineId, onItemsChanged, {observers, isCurrent})
         }
       })
@@ -2747,7 +2770,7 @@ const xweb = function() {
 
     let observer
     let rowContentObserver = Object.assign(new MutationObserver(mutations => {
-      if (!active || !isCurrent()) return
+      if (!active || !enabled || !isCurrent()) return
       let changed = mutations.some(mutation =>
         mutation.target.parentElement == $list && (
           Array.from(mutation.addedNodes).some($node => $node.nodeType == 1 && /** @type {Element} */ (mutation.target).matches('li[data-index]') && $node.parentElement == mutation.target && !processedItems.has(/** @type {Element} */ ($node))) ||
@@ -2765,7 +2788,7 @@ const xweb = function() {
     }
 
     function processRows(mutations = []) {
-      if (!active || !isCurrent()) return
+      if (!active || !enabled || !isCurrent()) return
       let start = Date.now()
       // Both observers describe the same current DOM, so consume their pending records together
       observer?.takeRecords()
@@ -2793,7 +2816,7 @@ const xweb = function() {
         processedItems = nextItems
         hiddenRows = syncTimelineRowSizes($list, hiddenRows)
       } finally {
-        if (active && isCurrent()) {
+        if (active && enabled && isCurrent()) {
           notificationClasses?.update(processedItems)
           // Empty pooled slots can gain Tweet content without changing the list
           for (let $row of $list.children) {
@@ -2871,7 +2894,7 @@ const xweb = function() {
     return observer
 
     function update() {
-      if (!active || !isCurrent()) return
+      if (!active || !enabled || !isCurrent()) return
       disconnect()
       let $nextTimeline = getTimelineElement($container, timelineSelector)
       let nextId = getTimelineId($nextTimeline)
@@ -2913,7 +2936,7 @@ const xweb = function() {
   function observePageTimeline({containerSelector, ...options}) {
     let path = currentPagePath
     let timeline = null
-    let isCurrent = () => currentPagePath == path && getPageLocation().pathname == path
+    let isCurrent = () => enabled && currentPagePath == path && getPageLocation().pathname == path
     function attach($main) {
       if (!$main?.isConnected || !isCurrent()) return
       function observe($container) {
@@ -2937,7 +2960,7 @@ const xweb = function() {
     // Routes can precede their modal or background Home content
     let selector = ROUTED_MODAL_SELECTORS.get(type)?.()
     let name = type == 'Settings' ? 'Settings' : type == 'MediaViewer' ? 'Media viewer' : 'Compose'
-    let isCurrent = () => currentPageType == type && getPageType(location.pathname, '') == type
+    let isCurrent = () => enabled && currentPageType == type && getPageType(location.pathname, '') == type
     let $modal = await getElement(selector, {name: `${name} modal`, observers: pageObservers})
     if (!$modal || !isCurrent()) return
     let $tab = await getElement(HOME_TIMELINE_TAB_SELECTOR, {name: `${name} background Home`, observers: pageObservers})
@@ -2950,7 +2973,7 @@ const xweb = function() {
     let router = findRouter()
     if (!router) return
     let unsubscribe = router.subscribe('onResolved', () => {
-      if (TWEET_ENGAGEMENT_PATH_RE.test(location.pathname) &&
+      if (enabled && TWEET_ENGAGEMENT_PATH_RE.test(location.pathname) &&
           location.pathname + location.search != currentPageUrl) {
         // Engagement tabs can share a title; listen to navigation rather than DOM changes
         onTitleChange(document.title, {force: true})
@@ -2983,7 +3006,7 @@ const xweb = function() {
     if (!id || !$actions) return () => {}
     let $row = null
     function update() {
-      if (!$focused.isConnected) return
+      if (!enabled || !$focused.isConnected) return
       let state = readState(new Set([id]))
       let counts = state?.counts.get(id)
       if (!state || !counts || Object.values(counts).every(count => count == null)) return
@@ -3074,7 +3097,6 @@ const xweb = function() {
    * @param {ReturnType<typeof createConversationStateReader>} readState
    */
   function tweakFocusedTweet($focused, tweetPath, readState) {
-    configureReplySort(tweetPath)
     processUnavailableTweetContent($focused)
     let $time = getFocusedTweetTimestamp($focused, tweetPath)
     let $row = $time?.closest('div')
@@ -3092,15 +3114,6 @@ const xweb = function() {
       $row?.removeAttribute('data-cpft-focused-timestamp')
       cleanupLocation?.()
       cleanupMetrics?.()
-    }
-  }
-
-  /** @param {string} tweetPath */
-  function configureReplySort(tweetPath) {
-    let id = /\/status\/(\d+)/.exec(tweetPath)?.[1]
-    if (!id) return
-    if (replySortTweetId != id) {
-      replySortTweetId = id
     }
   }
 
@@ -3144,7 +3157,7 @@ const xweb = function() {
       $timestamp = null
     }
     function update() {
-      if (!$container.isConnected || !isCurrent()) {
+      if (!enabled || !$container.isConnected || !isCurrent()) {
         disconnect()
         return
       }
@@ -3155,7 +3168,7 @@ const xweb = function() {
       disconnect()
       let generation = binding
       function apply($time) {
-        if (!$time?.isConnected || generation != binding || !isCurrent() || !$container.contains($time) ||
+        if (!$time?.isConnected || generation != binding || !enabled || !isCurrent() || !$container.contains($time) ||
             !$time.matches(selector) || !isInitialTimestamp($time)) return
         let path = permalink.exec($time.getAttribute('href'))?.[1]
         let $card = $time.closest('article')?.parentElement
@@ -3235,7 +3248,7 @@ const xweb = function() {
       }).then($following => {
         if (generation != tabWait) return
         $waitingHeader = null
-        if ($following?.isConnected && $content.isConnected && currentPageType == 'HomeTimeline' &&
+        if ($following?.isConnected && $content.isConnected && enabled && currentPageType == 'HomeTimeline' &&
             syncPageUrl() && $content.querySelector(':scope > header[data-page-header]') == $header) {
           tweakTimelineTabs($content)
         }
@@ -3289,7 +3302,7 @@ const xweb = function() {
       try {
         updateTimelineTabs($content)
       } finally {
-        if ($content.isConnected && currentPagePath == '/home' && getPageLocation().pathname == '/home') {
+        if (enabled && $content.isConnected && currentPagePath == '/home' && getPageLocation().pathname == '/home') {
           let $header = $content.querySelector(':scope > header[data-page-header]')
           if ($header) {
             tabObserver.observe($header, {childList: true})
@@ -3302,7 +3315,7 @@ const xweb = function() {
     }
 
     function updateTimelineTabs($content) {
-      if (currentPagePath != '/home' || getPageLocation().pathname != '/home') return
+      if (!enabled || currentPagePath != '/home' || getPageLocation().pathname != '/home') return
       let $header = $content.querySelector(':scope > header[data-page-header]')
       if ($waitingHeader && $waitingHeader != $header) cancelTabWait()
       if ($header && !$header.querySelector('[role="tablist"] [role="tab"][data-pinned-timeline="following"]')) {
@@ -3335,91 +3348,50 @@ const xweb = function() {
 
   const SENSITIVE_RE = /"possibly_sensitive":\s*true|"(?:sensitive_media_warning|blurred_image_interstitial)":\s*[^n\s]|"profile_interstitial_type":\s*"(?:sensitive_media|offensive_profile_content)"/
 
-  /**
-   * @param {Response} response
-   * @param {string} url
-   * @param {HeadersInit} [requestHeaders]
-   */
-  async function patchXwebResponse(response, url, requestHeaders) {
-    if (!response.ok) return response
-    let brand = false
-    let unblur = /^https:\/\/api\.x\.com\/graphql\/[^/?]+\/[^/?]+(?:\?|$)/.test(url) &&
-      /\bapplication\/json\b/i.test(response.headers.get('content-type') || '')
-    if (!brand && !unblur) return response
-    try {
-      let language = (new Headers(requestHeaders).get('x-twitter-client-language') || lang || 'en').toLowerCase()
-      if (language == 'en-ss' || language == 'en-xx') brand = false
-      if (!brand && !unblur) return response
-
-      let text = await response.clone().text()
-      unblur = unblur && true && SENSITIVE_RE.test(text)
-      brand = brand && false
-      if (!brand && !unblur) return response
-
-      let changed = false
-      // Unblur sensitive content
-      let data = JSON.parse(text, (key, value) => {
-        if (!unblur) return value
-        // Show profiles flagged as sensitve
-        if (value?.__typename == 'User' &&
-            (value.profile_metadata?.profile_interstitial_type == 'sensitive_media' ||
-             value.profile_metadata?.profile_interstitial_type == 'offensive_profile_content')) {
-          value.profile_metadata.profile_interstitial_type = null
-          changed = true
-        }
-        // Remove blur overlays
-        if (value?.__typename == 'TweetWithVisibilityResults' &&
-            value.media_visibility_results?.blurred_image_interstitial != null) {
-          value.media_visibility_results.blurred_image_interstitial = null
-          changed = true
-        }
-        // Show sensitive Tweets
-        let tweet = value?.__typename == 'TweetWithVisibilityResults' ? value.tweet :
-          value?.__typename == 'Tweet' ? value : null
-        if (tweet?.legacy?.possibly_sensitive === true) {
-          tweet.legacy.possibly_sensitive = false
-          changed = true
-        }
-        if (Array.isArray(tweet?.media_entities2)) {
-          for (let media of tweet.media_entities2) {
-            if (media?.sensitive_media_warning != null) {
-              media.sensitive_media_warning = null
-              changed = true
-            }
-          }
-        }
-        return value
-      })
-      // Replace "Posted" with "Tweeted" in Home timeline
-      if (brand) {
-        let timeline = data?.data?.home_timeline || data?.data?.home
-        let instructions = timeline?.home_timeline_urt?.instructions
-        if (Array.isArray(instructions)) {
-          for (let instruction of instructions) {
-            if (instruction?.__typename != 'TimelineShowAlert' || instruction.alert_type != 'NewTweets') continue
-            let tweeted = locales[language]?.TWEETED || locales.en.TWEETED
-            if (typeof instruction.rich_text?.text != 'string' || !instruction.rich_text.text || instruction.rich_text.text == tweeted) continue
-            instruction.rich_text.text = tweeted
-            changed = true
+  /** @param {string} text */
+  function parseXwebResponse(text) {
+    if (!SENSITIVE_RE.test(text)) return JSON.parse(text)
+    return JSON.parse(text, (key, value) => {
+      // Show profiles flagged as sensitve
+      if (value?.__typename == 'User' &&
+          (value.profile_metadata?.profile_interstitial_type == 'sensitive_media' ||
+           value.profile_metadata?.profile_interstitial_type == 'offensive_profile_content')) {
+        value.profile_metadata.profile_interstitial_type = null
+      }
+      // Remove blur overlays
+      if (value?.__typename == 'TweetWithVisibilityResults' &&
+          value.media_visibility_results?.blurred_image_interstitial != null &&
+          value.media_visibility_results.blurred_image_interstitial.interstitial_action == null) {
+        value.media_visibility_results.blurred_image_interstitial = null
+      }
+      // Show sensitive Tweets
+      let tweet = value?.__typename == 'TweetWithVisibilityResults' ? value.tweet :
+        value?.__typename == 'Tweet' ? value : null
+      if (tweet?.legacy?.possibly_sensitive === true) {
+        tweet.legacy.possibly_sensitive = false
+      }
+      if (Array.isArray(tweet?.media_entities2)) {
+        for (let media of tweet.media_entities2) {
+          if (media?.sensitive_media_warning != null) {
+            media.sensitive_media_warning = null
           }
         }
       }
-      if (!changed) return response
+      return value
+    })
+  }
 
-      let headers = new Headers(response.headers)
-      headers.delete('content-length')
-      headers.delete('content-encoding')
-      let replacement = new Response(JSON.stringify(data), {status: response.status, statusText: response.statusText, headers})
-      for (let key of ['url', 'redirected', 'type']) {
-        Object.defineProperty(replacement, key, {value: response[key]})
-      }
-      return replacement
-    } catch {
-      return response
-    }
+  function onDisabled() {
+    configureFastBlock()
+    configureRedirects()
+    configureCss()
+    configureBlueChecks()
+    if (initialPageType) document.body?.classList.remove(initialPageType)
+    resetPage()
   }
 
   function main() {
+    if (!enabled) return
     lang = $html?.dataset?.appLanguage || $html?.lang || 'en'
     dir = $html?.dir || 'ltr'
     ltr = dir == 'ltr'
@@ -3429,6 +3401,7 @@ const xweb = function() {
     configureRedirects()
     configureFastBlock()
     listRetweetsChanged = refreshListRetweets
+    tearDown = onDisabled
 
     // Sets mobile/desktop and generates feature CSS
     observeLayout()
@@ -3443,13 +3416,14 @@ const xweb = function() {
   return function init() {
     patchRequests({
       patchUrl(method, url) {
+        getAccountLocation.learn(url)
         if (method == 'GET') {
           if (!userSortedFollowing) url = patchFollowingUrl(url)
         }
         return url
       },
       shouldPatchBody(method, url) {
-        return method == 'POST' && true && (!userSortedFollowing) && isFollowingTimelineRequest(url);
+        return method == 'POST' && (!userSortedFollowing) && isFollowingTimelineRequest(url);
       },
       patchBody: patchFollowingBody,
       patchResponse: patchXwebResponse,

@@ -32,6 +32,7 @@ def replace(old, new=''):
 # The old site and everything which only handles the options page.
 cut('//#region Default settings\n', '//#endregion\n')
 cut('//#region rweb\n', '//#region xweb\n', keep_end=True)
+cut("let isSafari = navigator.userAgent", '\n\n')
 # Replaced by the version in truiter.js.
 cut('const getAccountLocation = (() => {\n', '\n})()\n')
 cut('//#region Setup\n', '//#endregion\n', outer)
@@ -88,6 +89,7 @@ replace("""  configureTitleSetter()
   if (settings.bypassMediaContextMenu) bypassMediaContextMenu()
   if (settings.cleanTweetLinks) configureCleanTweetLinks()
   listRetweetsChanged = refreshListRetweets
+  tearDown = onDisabled
 
 """)
 replace("""  configureBranding()
@@ -97,8 +99,17 @@ replace("""  configureBranding()
   observeFavicon()
 """, '  configureBlueChecks()\n')
 replace("  document.querySelector('style#cpftLoading')?.remove()\n")
-for name in ('onDebugChanged', 'onDisabled'):
-    cut(f'function {name}() {{\n', '\n}\n\n')
+cut('function onDebugChanged() {\n', '\n}\n\n')
+# Runs when another version of Truiter takes over the page.
+cut('function onDisabled() {\n', '\n}\n', """function onDisabled() {
+  configureFastBlock()
+  configureRedirects()
+  configureCss()
+  configureBlueChecks()
+  if (initialPageType) document.body?.classList.remove(initialPageType)
+  resetPage()
+}
+""")
 cut('/** @param {Set<import("./types").UserSettingsKey>} changedSettings */\nfunction onSettingsChanged(', '\n}\n\n')
 
 # Both account location settings are on, and prune.mjs can't fold a computed key.
@@ -117,6 +128,9 @@ replace("  } else if (type == 'Explore') {\n    tweakExplorePage()\n")
 cut('async function tweakExplorePage() {\n', '\n}\n\n')
 
 # The separate Retweets tab, which Truiter doesn't have.
+cut('  // Home links include both the desktop logo/navigation and mobile bottom nav\n', "\n  let $title = null\n", "  let $title = null\n")
+cut("      let nextScope = timelineId.startsWith(", '        scope = nextScope\n      }\n')
+replace("if (!scopeChanged && rows.has($item)", "if (rows.has($item)")
 replace("  if (separatedTweetsTimelineSelected == separated) return\n  separatedTweetsTimelineSelected = separated\n")
 cut("    if ($tab == $newTab) {\n", "\n    }\n")
 
@@ -141,7 +155,35 @@ replace("""    for (let mode of ['light', 'dark']) {
 
 """)
 # The order of replies is X's.
-replace("        url = patchReplySortUrl(url)\n")
+replace("""      if (method == 'GET') {
+        url = patchReplySortUrl(url)
+""", """      getAccountLocation.learn(url)
+      if (method == 'GET') {
+""")
+replace("  configureReplySort(tweetPath)\n")
+cut('/** @param {string} tweetPath */\nfunction configureReplySort(', '\n}\n\n')
+cut("  if (type != 'Tweet' && !MEDIA_VIEWER_PAGE_TYPES.has(getPageType(location.pathname, ''))) {\n    replySortTweetId", '  }\n')
+# So are the replies from verified accounts, AI labels and paid partnerships.
+cut('  /** @type {Record<string, import("./types").TimelineItemType>} */\n  let replyTypes = {\n', '\n  }\n')
+cut('    let ids = new Set(focusedId ? [focusedId] : [])\n    for (let $item of $items) {\n', '    let opId = state?.authors.get(focusedId)?.id\n')
+replace("        cached.isAi = (settings.hideAiTweets || debug) && hasAiDisclosure($tweet)\n")
+cut("      let match = /^\\/([a-zA-Z\\d_]{1,20})\\/status\\/(\\d+)/.exec($tweet?.getAttribute('data-href') || '')\n      let author",
+    "      let index = Number(", keep_end=True)
+replace("""      let context = JSON.stringify([reply, isOp, isUser, user])
+      if (!changed && cached.context == context) return
+      cached.context = context
+""", """      if (!changed && cached.reply == reply) return
+      cached.reply = reply
+""")
+cut('      let isAi = cached.isAi\n', '      let hidden = ', keep_end=True)
+cut('      hidden ||= settings.hideAiTweets &&', "      if (debug) $item.setAttribute('data-item-type', `${type}", keep_end=True)
+replace("if (debug) $item.setAttribute('data-item-type', `${type}${isAi ? ' / AI' : ''}`)\n      else ")
+cut("      // Paid partnerships preserve focus/ancestor context", "      $item.classList.toggle('HiddenAd', ad)\n",
+    "      $item.classList.toggle('HiddenAd', type == 'PROMOTED_TWEET')\n")
+# Videos scroll in X's full screen viewer, which only needs to be left alone.
+cut('function observeImmersiveVideoFeed() {\n', '\n}\n\n')
+replace("  } else if (type == 'ImmersiveMediaViewer') {\n    observeImmersiveVideoFeed()\n")
+replace("  } else {\n    requestedFollowing = null\n", "  } else if (type != 'ImmersiveMediaViewer') {\n    requestedFollowing = null\n")
 
 # Fixes to upstream, some made by functions in truiter.js.
 # Usernames which start with "tos" or "privacy" aren't those pages.
@@ -163,26 +205,49 @@ then_sync("        $item.classList.toggle('HiddenTweet', type == 'DISCOVER_MORE'
 then_sync("      $item.classList.toggle('HiddenTweet', hidden)\n", '    }\n')
 then_sync("    $item.classList.toggle('HiddenTweet', hidden)\n", '  }\n}\n')
 then_sync("    $item.classList.remove('HiddenAd', 'HiddenTweet')\n")
-# Only parse, a second time, the responses with something to change.
-replace("""    let text = await response.clone().text()
-    if (!enabled) return response
+# Keep the rules for sensitive media, used by patchXwebResponse() in truiter.js,
+# and leave out the ones for Twitter branding. Only the responses with something
+# to change go through them.
+cut('/**\n * @param {Response} response\n * @param {string} url\n * @param {HeadersInit} [requestHeaders]\n */\n',
+    '    let data = JSON.parse(text, (key, value) => {\n      if (!unblur) return value\n',
+    """const SENSITIVE_RE = /"possibly_sensitive":\\s*true|"(?:sensitive_media_warning|blurred_image_interstitial)":\\s*[^n\\s]|"profile_interstitial_type":\\s*"(?:sensitive_media|offensive_profile_content)"/
 
-    unblur = unblur && settings.unblurSensitiveContent
-""", """    let text = await response.clone().text()
-    unblur = unblur && settings.unblurSensitiveContent && SENSITIVE_RE.test(text)
+/** @param {string} text */
+function parseXwebResponse(text) {
+  if (!SENSITIVE_RE.test(text)) return JSON.parse(text)
+  return JSON.parse(text, (key, value) => {
 """)
-replace('/**\n * @param {Response} response\n * @param {string} url\n * @param {HeadersInit} [requestHeaders]\n */\n', """const SENSITIVE_RE = /"possibly_sensitive":\\s*true|"(?:sensitive_media_warning|blurred_image_interstitial)":\\s*[^n\\s]|"profile_interstitial_type":\\s*"(?:sensitive_media|offensive_profile_content)"/
-
-/**
- * @param {Response} response
- * @param {string} url
- * @param {HeadersInit} [requestHeaders]
- */
+cut("    // Replace \"Posted\" with \"Tweeted\" in Home timeline\n", '\n}\n', '}\n')
+for old in ("""_type = null
+        changed = true
+""", """_interstitial = null
+        changed = true
+""", """_sensitive = false
+        changed = true
+""", """_warning = null
+            changed = true
+"""):
+    replace(old, old.split('\n')[0] + '\n')
+a = once('function parseXwebResponse(')
+b = s.index('\n}\n', a)
+rules = s.index('\n      ', a)
+s = s[:rules] + s[rules:b].replace('\n  ', '\n') + s[b:]
+# X asks for an age check with the same field as the blur, plus an action. That
+# isn't Truiter's to skip.
+replace("""        value.media_visibility_results?.blurred_image_interstitial != null) {
+""", """        value.media_visibility_results?.blurred_image_interstitial != null &&
+        value.media_visibility_results.blurred_image_interstitial.interstitial_action == null) {
 """)
 # Pages with their own layout don't start with Truiter's.
 replace("  ltr = dir == 'ltr'\n  resetPage()\n", "  ltr = dir == 'ltr'\n  resetPage()\n  markInitialPage()\n")
 replace("  if (currentPageType && currentPageType != type) document.body.classList.remove(currentPageType)\n",
         "  for (let previous of [initialPageType, currentPageType]) {\n    if (previous && previous != type) document.body.classList.remove(previous)\n  }\n  initialPageType = ''\n")
+# X's texts in the languages Truiter doesn't have.
+replace("  return (locales[lang] || locales['en'])[key] || locales['en'][key];\n",
+        "  return locales[lang]?.[key] || getXString(locales.en[key]) || locales.en[key]\n")
+replace("  let labels = locales[lang] || locales.en\n")
+for key in ('UNFOLLOW_USER', 'FOLLOWING_USER', 'FOLLOW_USER', 'FOLLOW_BACK_USER'):
+    replace(f"labels.{key}, ", f"getString('{key}'), ")
 # X's Portuguese texts. "Ver" is what X had before "Visualizar".
 replace("Array.from($frame.querySelectorAll('button')).some($button => $button.textContent.trim() == getString('VIEW'))",
         "Array.from($frame.querySelectorAll('button')).some($button => [getString('VIEW'), 'Visualizar'].includes($button.textContent.trim()))")

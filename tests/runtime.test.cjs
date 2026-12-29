@@ -21,7 +21,7 @@ test('Following requests are sorted by Recent and native XHR arguments survive',
     send(...args) { this.body = args; }
   };
   const context = vm.createContext({
-    XMLHttpRequest, URL, location: {origin: host}, settings: {}, error: assert.fail,
+    XMLHttpRequest, URL, location: {origin: host}, settings: {}, enabled: true, error: assert.fail,
   });
   vm.runInContext(section('/** @param {string} url */\nfunction isFollowingTimelineRequest', '//#endregion'), context);
   vm.runInContext(`patchRequests({
@@ -54,6 +54,13 @@ test('Following requests are sorted by Recent and native XHR arguments survive',
   otherUrl.search = url.search;
   xhr.open('GET', otherUrl);
   assert.equal(String(xhr.args[1]), String(otherUrl));
+  // A newer version took over
+  context.enabled = false;
+  xhr.open('GET', url);
+  assert.equal(xhr.args[1], url);
+  xhr.open('POST', endpoint);
+  xhr.send(body);
+  assert.deepEqual(xhr.body, [body]);
 });
 
 test('account location shares in-flight work and tolerates network failure', async () => {
@@ -112,42 +119,84 @@ test('Retweets are hidden in Home, and in Lists only when asked to', () => {
   assert.equal(hidden('RETWEET', 'urt:profile:1'), false);
 });
 
-test('sensitive media is shown without touching other responses', async () => {
-  const context = vm.createContext({Headers, Response, lang: 'en'});
-  vm.runInContext(section('  const SENSITIVE_RE', '\n  function main()'), context);
-  const url = 'https://api.x.com/graphql/example/TweetDetail?variables=1';
-  const respond = data => new Response(JSON.stringify(data), {headers: {'content-type': 'application/json'}});
+const API = 'https://api.x.com/graphql/example/TweetDetail?variables=1';
+const respond = data => new Response(JSON.stringify(data), {headers: {'content-type': 'application/json'}});
+function patcher(globals) {
+  const context = vm.createContext({Response, ...globals});
+  vm.runInContext(section('  function patchXwebResponse(', '  /**\n   * Adds "Turn off') +
+    section('  const SENSITIVE_RE', '\n  function onDisabled()'), context);
+  return context.patchXwebResponse;
+}
+
+test('sensitive media is shown however X reads the response, without touching others', async () => {
+  const patch = patcher();
   const sensitive = {tweet: {__typename: 'Tweet', legacy: {possibly_sensitive: true}, media_entities2: [{sensitive_media_warning: {}}]}};
-  const patched = await (await context.patchXwebResponse(respond(sensitive), url)).json();
-  assert.equal(patched.tweet.legacy.possibly_sensitive, false);
-  assert.equal(patched.tweet.media_entities2[0].sensitive_media_warning, null);
-  const untouched = respond({tweet: {__typename: 'Tweet', legacy: {}}});
-  assert.equal(await context.patchXwebResponse(untouched, url), untouched);
-  const elsewhere = respond(sensitive);
-  assert.equal(await context.patchXwebResponse(elsewhere, 'https://example.org/graphql/a/b'), elsewhere);
+  const expected = {tweet: {__typename: 'Tweet', legacy: {possibly_sensitive: false}, media_entities2: [{sensitive_media_warning: null}]}};
+  const plain = value => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(plain(await patch(respond(sensitive), API).json()), expected);
+  assert.deepEqual(JSON.parse(await patch(respond(sensitive), API).text()), expected);
+  const response = patch(respond(sensitive), API);
+  assert.deepEqual(plain(await response.clone().clone().json()), expected);
+  assert.deepEqual(plain(await response.json()), expected);
+  const other = {tweet: {__typename: 'Tweet', legacy: {possibly_sensitive: false}}};
+  assert.equal(await patch(respond(other), API).text(), JSON.stringify(other));
+  assert.deepEqual(plain(await patch(respond(other), API).json()), other);
+  assert.deepEqual(await patch(respond(sensitive), 'https://example.org/graphql/a/b').json(), sensitive);
+  await assert.rejects(patch(new Response('<html>', {headers: {'content-type': 'application/json'}}), API).json(), {name: 'SyntaxError'});
 });
 
-test('responses without sensitive media are not parsed', async () => {
-  let parsed = 0;
-  const context = vm.createContext({Headers, Response, lang: 'en', JSON: {
-    stringify: JSON.stringify, parse(...args) { parsed++; return JSON.parse(...args); },
+test('X gets a response before its body has arrived', async () => {
+  let finish;
+  const body = new ReadableStream({start(controller) {
+    finish = () => { controller.enqueue(new TextEncoder().encode('{"a":1}')); controller.close(); };
   }});
-  vm.runInContext(section('  const SENSITIVE_RE', '\n  function main()'), context);
-  const patch = async data => {
-    parsed = 0;
-    const response = new Response(JSON.stringify(data), {headers: {'content-type': 'application/json'}});
-    const patched = await context.patchXwebResponse(response, 'https://api.x.com/graphql/example/HomeTimeline');
-    return {changed: patched !== response, parsed};
-  };
-  assert.deepEqual(await patch({tweet: {__typename: 'Tweet', legacy: {possibly_sensitive: false}, media_entities2: [{sensitive_media_warning: null}]}}),
-    {changed: false, parsed: 0});
+  const response = patcher()(new Response(body, {headers: {'content-type': 'application/json'}}), API);
+  assert.equal(response.status, 200);
+  const data = response.json();
+  finish();
+  assert.equal((await data).a, 1);
+});
+
+test('the blur is removed, but not the age check', async () => {
+  const read = async interstitial => (await patcher()(respond({
+    __typename: 'TweetWithVisibilityResults', media_visibility_results: {blurred_image_interstitial: interstitial},
+  }), API).json()).media_visibility_results.blurred_image_interstitial;
+  assert.equal(await read({opacity: 1}), null);
+  assert.equal(await read({opacity: 1, interstitial_action: null}), null);
+  const ageCheck = {opacity: 1, interstitial_action: {__typename: 'AgeVerificationPrompt'}};
+  assert.deepEqual({...await read(ageCheck)}.interstitial_action.__typename, 'AgeVerificationPrompt');
+});
+
+test('only responses with something to change go through the slower parsing', async () => {
+  let revived;
+  const patch = patcher({JSON: {stringify: JSON.stringify, parse(text, reviver) { revived = Boolean(reviver); return JSON.parse(text, reviver); }}});
+  const slow = async data => { await patch(respond(data), API).json(); return revived; };
+  assert.equal(await slow({tweet: {__typename: 'Tweet', legacy: {possibly_sensitive: false}, media_entities2: [{sensitive_media_warning: null}]}}), false);
   for (const data of [
     {__typename: 'Tweet', legacy: {possibly_sensitive: true}},
     {__typename: 'Tweet', media_entities2: [{sensitive_media_warning: {adult_content: true}}]},
     {__typename: 'TweetWithVisibilityResults', media_visibility_results: {blurred_image_interstitial: {opacity: 1}}},
     {__typename: 'User', profile_metadata: {profile_interstitial_type: 'sensitive_media'}},
     {__typename: 'User', profile_metadata: {profile_interstitial_type: 'offensive_profile_content'}},
-  ]) assert.deepEqual(await patch(data), {changed: true, parsed: 1}, JSON.stringify(data));
+  ]) assert.equal(await slow(data), true, JSON.stringify(data));
+});
+
+test('other languages use the texts which X itself has', () => {
+  const texts = {'View': 'Ver', 'This post is unavailable.': 'Este post no está disponible.'};
+  const i18n = {language: 'es', options: {defaultNS: ['translation']},
+    getResource: (language, namespace, key) => language == 'es' && namespace == 'translation' ? texts[key] : undefined};
+  let router = null;
+  const context = vm.createContext({lang: 'es', findRouter: () => router});
+  vm.runInContext(section('const locales = {', '//#region Locale functions') + section('function getString(', '\n}\n') + '\n}\n' +
+    section('let xCatalog', '//#endregion') + '\nglobalThis.getString = getString', context);
+  assert.equal(context.getString('VIEW'), 'View');
+  router = {options: {context: {i18n}}};
+  assert.equal(context.getString('VIEW'), 'Ver');
+  assert.equal(context.getString('POST_UNAVAILABLE'), 'Este post no está disponible.');
+  // Not one of X's texts
+  assert.equal(context.getString('TURN_OFF_RETWEETS'), 'Turn off Retweets');
+  context.lang = 'pt';
+  assert.equal(context.getString('TURN_OFF_RETWEETS'), 'Desativar Retweets');
 });
 
 test('country lookups pause when X asks for fewer requests', async () => {
@@ -178,6 +227,18 @@ test('country lookups pause when X asks for fewer requests', async () => {
   assert.equal((await context.lookup('four')).account_based_in, 'Brazil');
   assert.equal(await context.lookup('../bad'), null);
   assert.equal(requests.length, 5);
+  // The other id is still there for when the current one stops working
+  respond = url => url.includes('bRnrA7UOXQ6H9sQwe9202Q') ? new Response('', {status: 404}) : Response.json(found);
+  assert.equal((await context.lookup('five')).account_based_in, 'Brazil');
+  assert.equal(requests.length, 7);
+  // X's own requests tell which id is current
+  context.lookup.learn('https://api.x.com/graphql/newer-id/AboutAccountQuery?variables=1');
+  context.lookup.learn('https://api.x.com/graphql/other/HomeTimeline');
+  context.lookup.learn('https://example.org/graphql/bad/AboutAccountQuery');
+  respond = () => Response.json(found);
+  await context.lookup('six');
+  assert.ok(requests.at(-1).includes('/newer-id/'));
+  assert.equal(requests.length, 8);
 });
 
 test('only the terms and privacy pages are left alone, not similar usernames', () => {
@@ -248,13 +309,15 @@ test('pruning preserves hoisted declarations and effectful initializers', () => 
     const output = join(dir, 'output.js');
     writeFileSync(input, `void function() {
       function read() { return flag; var flag = true; }
+      let settled = read() === undefined || false;
+      console.log(settled && true, read() || false);
       let unused = {value: console.log("object")};
       let alsoUnused = (() => console.log("initializer"))();
       console.log(read())
 }()
 `);
     execFileSync(process.execPath, [join(__dirname, '../tools/prune.mjs'), input, output]);
-    assert.equal(execFileSync(process.execPath, [output], {encoding: 'utf8'}), 'object\ninitializer\nundefined\n');
+    assert.equal(execFileSync(process.execPath, [output], {encoding: 'utf8'}), 'true false\nobject\ninitializer\nundefined\n');
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

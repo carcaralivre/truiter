@@ -30,7 +30,8 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def fixture_package(path):
+def fixture_package(path, update=False):
+    """The built package, for the local page. An update has a different nav item."""
     version = json.loads((ROOT / "manifest.json").read_text())["version"]
     with ZipFile(ROOT / "web-ext-artifacts" / f"truiter-{version}.zip") as source, ZipFile(path, "w") as target:
         for name in source.namelist():
@@ -40,11 +41,17 @@ def fixture_package(path):
                 for entry in manifest["content_scripts"]:
                     entry["matches"] = ["http://127.0.0.1/*"]
                 manifest["host_permissions"] = ["http://127.0.0.1/*"]
+                if update:
+                    manifest["version"] += ".1"
                 data = json.dumps(manifest)
+            if name == "nav.js" and update:
+                old = b'a.classList.add("truiter-nav");'
+                assert data.count(old) == 1
+                data = data.replace(old, old + b' a.dataset.update = "";')
             target.writestr(name, data)
 
 
-def check(client, origin):
+def check(client, origin, update):
     def execute(script):
         return client.execute_script(script)
 
@@ -68,12 +75,12 @@ def check(client, origin):
         wait(f"""const nav = document.querySelector('nav');
           const icons = [...nav.querySelectorAll('a')].map(link => link.querySelector('svg'));
           const links = [...nav.querySelectorAll('.truiter-nav')];
-          return icons.length === 5 && links.length === 2 &&
-            links.map(link => link.getAttribute('href')).join() === '/tester/lists,/settings' &&
+          return icons.length === 6 && links.length === 3 &&
+            links.map(link => link.getAttribute('href')).join() === '/tester/lists,/tester/communities,/settings' &&
             links.every(link => !link.querySelector('.bg-btn-brand')) &&
-            links[1].nextElementSibling.id === 'more' &&
+            links[2].nextElementSibling.id === 'more' &&
             new Set(icons.map(icon => icon.getBoundingClientRect().left)).size === 1 &&
-            links.map(link => link.textContent).join() === 'Lists,Settings' &&
+            links.map(link => link.textContent).join() === 'Lists,Communities,Settings' &&
             links.every(link => link.querySelectorAll('svg').length === 1 &&
               link.querySelector('.text-headline2').dataset.label === link.textContent &&
               Boolean(link.querySelector('.label').getBoundingClientRect().width) === {str(wide).lower()}) &&
@@ -91,13 +98,15 @@ def check(client, origin):
     wait("""return [...document.querySelectorAll('main li')].map(row => Boolean(row.firstElementChild.getClientRects().length)).join()
             === 'true,false,false,false'""")
     assert not execute(f"return {shown('aside')} || {shown('#grok-dock')} || {shown('#chat-dock')} || {shown('[data-engagement-action=share]')}")
-    # The content fills the window, past X's 1280px and 600px limits.
-    for width in (1440, 1920, 900):
+    # The content fills the window, past X's 1280px and 600px limits. Text doesn't.
+    for width, margin in ((1440, 70), (1920, 70), (900, 70), (600, 0)):
         resize(width)
         left, right = execute("""const main = document.querySelector('main').getBoundingClientRect();
             return [main.left - document.querySelector('[data-app-frame-nav]').getBoundingClientRect().right,
                     document.documentElement.clientWidth - main.right]""")
-        assert abs(left) < 1 and abs(right - 70) < 1, (width, left, right)
+        assert abs(left) < 1 and abs(right - margin) < 1, (width, left, right)
+        text, media = execute("return ['.wrap-anywhere', '.media'].map(name => document.querySelector(`main article ${name}`).getBoundingClientRect().width)")
+        assert text == min(media, 900) and (media > 900) == (width >= 1440), (width, text, media)
     resize(1440)
     # X's own tabs still work.
     client.find_element("css selector", "[data-pinned-timeline=for-you]").click()
@@ -145,6 +154,8 @@ def check(client, origin):
     wait("""return document.querySelector('#truiter-nav-lists').getAttribute('aria-current') === 'page' &&
             !document.querySelector('#truiter-nav-settings').hasAttribute('aria-current')""")
     wait("return location.pathname === '/tester/lists' && document.querySelector('main').dataset.loaded === 'yes'")
+    client.find_element("css selector", "#truiter-nav-communities").click()
+    wait("return location.pathname === '/tester/communities' && document.querySelector('#truiter-nav-communities').getAttribute('aria-current') === 'page'")
 
     # The focused Tweet gets its interaction links back and loses its views.
     execute("window.wrappedJSObject.navigate('/someone/status/1')")
@@ -193,6 +204,33 @@ def check(client, origin):
     client.navigate(origin + "/i/lists/123")
     wait(f"return document.body.classList.contains('List') && {stored} === 'hide' && !{retweet}")
 
+    # The keyboard reaches the item in both directions, and goes on from it.
+    client.switch_to_window(original)
+
+    def press(key, focused):
+        client.find_element("css selector", ":focus").send_keys(key)
+        wait(f"return document.activeElement.matches('{focused}')")
+
+    # X's menu opens on its own first item, which is after Truiter's.
+    press(Keys.ARROW_UP, item)
+    press(Keys.ARROW_DOWN, "#item-icon-flag")
+    press(Keys.ARROW_DOWN, "#item-icon-block")
+    press(Keys.ARROW_DOWN, item)
+    press(Keys.ARROW_UP, "#item-icon-block")
+    press(Keys.HOME, item)
+    execute(f"""const page = window.wrappedJSObject.document.querySelector('{item}');
+        page.dispatchEvent(new window.wrappedJSObject.KeyboardEvent('keydown', window.wrappedJSObject.JSON.parse('{{"key":"Enter","bubbles":true}}')))""")
+    time.sleep(0.2)
+    assert execute(f"return {stored}") == "hide"
+    client.find_element("css selector", ":focus").send_keys(Keys.ENTER)
+    wait(f"return {stored} === 'ignore' && {retweet} && document.querySelector('[role=menu]') === null")
+    wait_menu("#list-menu", item)
+    press(Keys.HOME, item)
+    client.find_element("css selector", ":focus").send_keys(" ")
+    wait(f"return {stored} === 'hide' && !{retweet} && document.querySelector('[role=menu]') === null")
+    client.switch_to_window(other)
+    wait(f"return {stored} === 'hide' && !{retweet}")
+
     # X's J and K shortcuts skip the hidden Retweet and still reach other Tweets.
     stops = "[...document.querySelectorAll('main [data-navigation-stop]')].map(stop => stop.dataset.href)"
     wait(f"return JSON.stringify({stops}) === JSON.stringify(['/someone/status/30'])")
@@ -207,8 +245,40 @@ def check(client, origin):
     time.sleep(0.2)
     assert not execute(f"""return {shown("[data-href='/someone/status/32']")}""")
 
-    assert not execute("return document.documentElement.dataset.truiterError || ''")
-    print("Firefox: timelines, navigation, search, focused Tweet, block confirmation, and List Retweets passed")
+    # An update takes over the open tabs from the previous version, which stops.
+    execute("window.wrappedJSObject.navigate('/someone/status/1')")
+    wait("return document.querySelectorAll('.cpft-interaction-links').length === 1")
+    client.switch_to_window(original)
+    update()
+    for tab in (original, other):
+        client.switch_to_window(tab)
+        wait("return document.querySelectorAll('.truiter-nav[data-update]').length === 3 && document.querySelectorAll('.truiter-nav').length === 3")
+        assert execute("return document.querySelectorAll('#cpftSettings').length") == 1
+        assert execute("return [...document.querySelectorAll('head style')].filter(style => style.textContent.includes('cpft-unavailable')).length") == 1
+    wait("return document.querySelectorAll('.cpft-interaction-links').length === 1")
+    # Neither keeps undoing the other's changes.
+    assert client.execute_async_script("""const done = arguments[arguments.length - 1];
+        let changes = 0;
+        const observer = new MutationObserver(records => changes += records.length);
+        observer.observe(document.documentElement, {childList: true, subtree: true, attributes: true});
+        setTimeout(() => { observer.disconnect(); done(changes); }, 500);""") < 20
+    client.switch_to_window(original)
+    wait(f"return {stored} === 'hide' && !{retweet}")
+    wait_menu("#list-menu", item)
+    assert execute(f"return document.querySelectorAll('{item}').length") == 1
+    client.find_element("css selector", item).click()
+    wait(f"return {stored} === 'ignore' && {retweet}")
+    time.sleep(0.2)
+    assert execute(f"return {stored}") == "ignore"
+    execute("window.wrappedJSObject.navigate('/home')")
+    wait("return document.body.classList.contains('HomeTimeline')")
+    wait("""return [...document.querySelectorAll('main li')].map(row => Boolean(row.firstElementChild.getClientRects().length)).join()
+            === 'true,false,false,false'""")
+
+    for tab in (original, other):
+        client.switch_to_window(tab)
+        assert not execute("return document.documentElement.dataset.truiterError || ''")
+    print("Firefox: timelines, navigation, search, focused Tweet, block confirmation, List Retweets, and updating with open tabs passed")
 
 
 def main():
@@ -238,7 +308,10 @@ def main():
         try:
             client.start_session()
             key = Addons(client).install(str(archive), temp=True)
-            check(client, f"http://127.0.0.1:{server.server_port}")
+            newer = work / "update.xpi"
+            fixture_package(newer, update=True)
+            check(client, f"http://127.0.0.1:{server.server_port}",
+                  lambda: Addons(client).install(str(newer), temp=True))
         finally:
             try:
                 if key:
