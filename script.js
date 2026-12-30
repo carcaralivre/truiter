@@ -23,8 +23,6 @@ const locales = {
     REPOST_COUNT: '{formattedCount} {count, plural, one {repost} other {reposts}}',
     RETWEET: 'Retweet',
     SHOW: 'Show',
-    TURN_OFF_RETWEETS: 'Turn off Retweets',
-    TURN_ON_RETWEETS: 'Turn on Retweets',
     TWEET: 'Tweet',
     TWITTER: 'Twitter',
     UNFOLLOW_USER: 'Unfollow @{screenName}',
@@ -48,8 +46,6 @@ const locales = {
     RECENT: 'Recente',
     RETWEET: 'Retweetar',
     SHOW: 'Mostrar',
-    TURN_OFF_RETWEETS: 'Desativar Retweets',
-    TURN_ON_RETWEETS: 'Ativar Retweets',
     TWEET: 'Tweetar',
     UNFOLLOW_USER: 'Deixar de seguir @{screenName}',
     VIEW: 'Ver'
@@ -2007,7 +2003,7 @@ const xweb = function() {
     let $item = /** @type {HTMLElement} */ ($template.cloneNode(true))
     let texts = Array.from($item.querySelectorAll('*')).filter($el =>
       !$el.closest('svg') && $el.childElementCount == 0 && $el.textContent.trim())
-    let label = getString(settings.hideListRetweets ? 'TURN_ON_RETWEETS' : 'TURN_OFF_RETWEETS')
+    let label = settings.hideListRetweets ? 'Turn on Retweets' : 'Turn off Retweets'
     if (texts.length) {
       texts[0].textContent = label
       // Any other text describes the item we copied

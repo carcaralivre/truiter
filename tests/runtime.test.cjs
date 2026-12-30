@@ -194,9 +194,9 @@ test('other languages use the texts which X itself has', () => {
   assert.equal(context.getString('VIEW'), 'Ver');
   assert.equal(context.getString('POST_UNAVAILABLE'), 'Este post no está disponible.');
   // Not one of X's texts
-  assert.equal(context.getString('TURN_OFF_RETWEETS'), 'Turn off Retweets');
+  assert.equal(context.getString('SHOW'), 'Show');
   context.lang = 'pt';
-  assert.equal(context.getString('TURN_OFF_RETWEETS'), 'Desativar Retweets');
+  assert.equal(context.getString('SHOW'), 'Mostrar');
 });
 
 test('country lookups pause when X asks for fewer requests', async () => {
@@ -298,8 +298,13 @@ test('dialogs with their own URL keep the page behind them', () => {
 
 test('script.js and styles.css agree on which pages keep their own layout', () => {
   const styles = readFileSync(join(__dirname, '..', 'styles.css'), 'utf8');
-  const [, pages] = /fullWidthPages = '(:not\(:is\([^']+\)\))'/.exec(script);
-  assert.equal(styles.split(`body${pages} `).length - 1, styles.split(':not(:is(').length - 1);
+  const list = text => text.split(', ').sort();
+  const [, own] = /fullWidthPages = ':not\(:is\(([^']+)\)\)'/.exec(script);
+  const frames = [...styles.matchAll(/body:not\(:is\(([^)]+)\)\)/g)].map(match => match[1]);
+  const widened = [...styles.matchAll(/body:is\(([^)]+)\)/g)].map(match => match[1]);
+  assert.equal(new Set(frames).size, 1);
+  assert.equal(new Set(widened).size, 1);
+  assert.deepEqual([...list(frames[0]), ...list(widened[0])].sort(), list(own));
 });
 
 test('pruning preserves hoisted declarations and effectful initializers', () => {
