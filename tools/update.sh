@@ -23,4 +23,4 @@ node --check "$tmp/script.js"
 mv "$tmp/script.js" ../script.js
 mv "$tmp/upstream.js" upstream.js
 mv "$tmp/upstream-commit" upstream-commit
-echo "script.js gerado a partir de $(cut -c1-7 upstream-commit)"
+echo "script.js generated from $(cut -c1-7 upstream-commit)"

@@ -7,13 +7,13 @@ Requirements are Node.js 24 or 25, npm and Python 3. Packaging the source archiv
 Run these commands from the project root:
 
 ```sh
-npm ci --prefix tools
+npm ci --ignore-scripts --prefix tools
 sh tools/update.sh
 npm test --prefix tools
 npm run typecheck --prefix tools
 sh tools/release.sh lint
 sh tools/release.sh build
-sh tools/fontes.sh
+sh tools/sources.sh
 ```
 
 `tools/upstream.js` is an unchanged copy of upstream's `script.js` at the commit

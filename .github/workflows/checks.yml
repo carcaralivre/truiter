@@ -1,7 +1,7 @@
-name: Extension checks
+name: Checks
 
-# Também é a primeira etapa do amo.yml. As ações são fixadas pelo hash do commit,
-# porque uma tag pode passar a apontar para outro código.
+# Also the first step of publish.yml. Actions are pinned by commit hash, since a tag
+# can start pointing to other code.
 on:
   push:
     branches: [main]
@@ -16,20 +16,20 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '24'
+          node-version: 24
           cache: npm
           cache-dependency-path: tools/package-lock.json
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1
-      - run: npm ci --prefix tools
-      # O script.js precisa ser o que as fontes geram.
+      - run: npm ci --ignore-scripts --prefix tools
+      # script.js has to be what the sources generate.
       - run: |
           sh tools/update.sh
           git diff --exit-code -- script.js tools/upstream.js tools/upstream-commit
@@ -37,11 +37,11 @@ jobs:
           npm test --prefix tools
           npm run typecheck --prefix tools
           sh tools/release.sh lint
-      # O AMO recusa resumos com mais de 250 caracteres.
-      - run: jq -e '.summary["pt-BR"] | length <= 250' loja/amo.json
+      # AMO refuses summaries over 250 characters.
+      - run: jq -e '.summary["en-US"] | length <= 250' store/amo.json
       - run: |
           sh tools/release.sh build
-          sh tools/fontes.sh
+          sh tools/sources.sh
           python3 tests/artifacts.py
       - run: |
           python3 -m pip install -r tests/requirements.txt

@@ -10,7 +10,7 @@ trap 'rm -rf "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 
 mkdir -p "$stage/icons"
-cp manifest.json script.js content.js nav.js styles.css LICENSE NOTICE README.md "$stage/"
+cp manifest.json script.js content.js nav.js timeline.js styles.css LICENSE NOTICE README.md "$stage/"
 cp icons/truiter.png "$stage/icons/"
 case "$command" in
   sources)
@@ -18,12 +18,12 @@ case "$command" in
     cp BUILD.md "$stage/"
     cp tools/package.json tools/package-lock.json tools/update.sh tools/pre.py \
       tools/prune.mjs tools/truiter.js tools/upstream.js tools/upstream-commit tools/release.sh \
-      tools/fontes.sh tools/tsconfig.json "$stage/tools/"
+      tools/sources.sh tools/tsconfig.json "$stage/tools/"
     cp tests/artifacts.py tests/runtime.test.cjs tests/firefox.py tests/fixture.html \
       tests/requirements.txt "$stage/tests/"
     version=$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')
     mkdir -p "$root/web-ext-artifacts"
-    archive="$root/web-ext-artifacts/truiter-$version-fontes.zip"
+    archive="$root/web-ext-artifacts/truiter-$version-sources.zip"
     (cd "$stage" && zip -qr "$stage/source.zip" . -x source.zip)
     mv "$stage/source.zip" "$archive"
     echo "$archive"

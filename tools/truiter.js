@@ -232,7 +232,7 @@ function addListRetweetsMenuItem($portal) {
   let $item = /** @type {HTMLElement} */ ($template.cloneNode(true))
   let texts = Array.from($item.querySelectorAll('*')).filter($el =>
     !$el.closest('svg') && $el.childElementCount == 0 && $el.textContent.trim())
-  let label = getString(settings.hideListRetweets ? 'TURN_ON_RETWEETS' : 'TURN_OFF_RETWEETS')
+  let label = settings.hideListRetweets ? 'Turn on Retweets' : 'Turn off Retweets'
   if (texts.length) {
     texts[0].textContent = label
     // Any other text describes the item we copied

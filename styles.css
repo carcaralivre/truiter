@@ -1,23 +1,33 @@
 /* Truiter's own tweaks on top of script.js (which carries the Control Panel
    for Twitter CSS). The page classes on <body> come from script.js. */
 
-/* On the pages where script.js hides the sidebar, use the whole window instead
-   of X's centred 1280px. X's own border closes the column. */
+/* Every page uses the whole window instead of X's centered 1280px, except search
+   results, which keep their sidebar. X's own border closes the column. */
 @media (min-width: 512px) {
-  body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] {
+  body:not(:is(.Search, .ImmersiveMediaViewer)) [data-app-frame] {
     max-width: none !important;
   }
-  body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] > div:has(> [data-app-frame-nav]) {
+  body:not(:is(.Search, .ImmersiveMediaViewer)) [data-app-frame] > div:has(> [data-app-frame-nav]) {
     grid-template-columns: auto minmax(0, 1fr) !important;
   }
 }
 
 /* Keep the content off the right edge where there's room for it. */
 @media (min-width: 768px) {
-  body:not(:is(.Search, .Chat, .Calls, .Grok, .ImmersiveMediaViewer)) [data-app-frame] div:has(> main) {
+  body:not(:is(.Search, .ImmersiveMediaViewer)) [data-app-frame] div:has(> main) {
     box-sizing: border-box !important;
     padding-inline-end: 70px !important;
   }
+}
+
+/* Chat, Calls and Grok have their own layout, which script.js leaves alone. The
+   content still fills the window, unless there is a column next to it. */
+body:is(.Chat, .Calls, .Grok) main {
+  --x-timeline-max-width: none !important;
+  max-width: none !important;
+}
+body:is(.Chat, .Calls, .Grok) div:has(> main):not(:has(> aside)) {
+  grid-template-columns: minmax(0, 1fr) !important;
 }
 
 /* Media uses the whole width, but keep the text of Tweets at a length which is
@@ -61,4 +71,50 @@ nav:has(> a[href="/home"]):has(> .truiter-nav)
 }
 [data-slot="xds-menu-content"]:has([data-truiter-list-retweets]:focus) [data-highlighted] {
   background-color: transparent !important;
+}
+
+/* Where you left off (timeline.js). The line and its label take no room, so X's
+   measurements of the row stay right. X's own position for the row wins. */
+:where([data-truiter-left-off]) {
+  position: relative;
+}
+[data-truiter-left-off] {
+  box-shadow: inset 0 2px 0 var(--x-fg-primary, currentColor);
+}
+[data-truiter-left-off]::before {
+  content: "You left off here";
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  padding: 1px 10px 2px;
+  border-radius: 0 0 8px 8px;
+  background: var(--x-fg-primary, #0f1419);
+  color: var(--x-fg-inverted, #fff);
+  font-size: 11px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+#truiter-left-off {
+  position: fixed;
+  z-index: 10;
+  inset-block-start: 72px;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--x-fg-primary, #0f1419);
+  color: var(--x-fg-inverted, #fff);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
+  cursor: pointer;
+}
+#truiter-left-off:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
 }
