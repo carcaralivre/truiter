@@ -7,7 +7,7 @@ A slimmed-down build of [Control Panel for Twitter](https://github.com/insin/con
 ## Features
 
 - **Timeline**: Home always opens on Following, newest first, without Retweets, ads, suggestions or “See new Tweets”.
-- **Two columns**: in wide windows, Home shows two timelines side by side. Click the name over a column to pick its timeline from the ones you have on X. Truiter remembers both for each account.
+- **Two columns**: in wide windows, Home shows two timelines side by side. Click the name over a column to pick its timeline from the ones you have on X. Truiter remembers both for each account. While Home loads, gray lines hold their place until both are ready.
 - **Whole window**: content uses the full width on every page, including Chat, Calls and Grok. Search results keep the sidebar, which has the filters. Tweet text stops at a comfortable width.
 - **Menu**: Lists, Communities and Settings take the place of **More**. The names in the menu show on every page, including Grok and Chat. The compose button, account switcher and extra items are hidden.
 - **Lists**: the menu of a List gets **Turn off Retweets**, which applies to all Lists.

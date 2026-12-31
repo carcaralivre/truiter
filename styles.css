@@ -46,8 +46,7 @@ main :has(> [data-truiter-column="second"]) > :not([data-truiter-column="second"
   border-inline-start: 1px solid var(--x-border-divider, rgb(127 127 127 / 25%));
 }
 
-/* While Home loads, X's own markup takes the same shape: the titles of the last
-   visit instead of the tabs, and its gray lines in two columns. */
+/* Until X's tabs can be replaced, the titles of the last visit are over them. */
 @media (min-width: 1400px) {
   :root[data-truiter-columns] main header:not(:has(> #truiter-columns)) :has(> [role="tablist"] [data-pinned-timeline]) {
     display: grid !important;
@@ -73,15 +72,74 @@ main :has(> [data-truiter-column="second"]) > :not([data-truiter-column="second"
   :root[data-truiter-columns] main header :has(> [role="tablist"] [data-pinned-timeline])::after {
     content: var(--truiter-title-2, "");
   }
-  :root[data-truiter-columns] main header:has([data-pinned-timeline]):not(:has(> #truiter-columns)) ~ div:not([data-truiter-column], :has(~ [data-truiter-column])) :has(> * > .motion-safe\:x-skeleton-shimmer) {
-    columns: 2;
-    column-gap: 0;
-    column-rule: 1px solid var(--x-border-divider, rgb(127 127 127 / 25%));
-    max-width: none;
+}
+
+/* Home loads in its final shape, and changes once: from gray lines to the posts
+   of both columns, already filtered (columns.js tells when). script.js only starts
+   after X's first paint, so what it does to the layout of Home is here too. */
+:root[data-truiter-loading] main {
+  --x-timeline-max-width: none !important;
+  max-width: none !important;
+}
+:root[data-truiter-loading] div:has(> main) {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+:root[data-truiter-loading] :is(
+  main + aside,
+  nav:has(> a[href="/home"]) > :is(button[aria-haspopup="menu"], [data-slot="xds-menu-trigger"]),
+  [data-slot="xds-dock-window"]
+) {
+  display: none !important;
+}
+:root[data-truiter-loading] :is(.truiter-nav, main header:has([data-pinned-timeline]) + div ~ div) {
+  transition: opacity .15s !important;
+}
+:root[data-truiter-loading~="first"] :is(.truiter-nav, main header:has([data-pinned-timeline]) + div ~ div:not([data-truiter-column])),
+:root[data-truiter-loading~="second"] [data-truiter-column="second"] {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+:root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::before,
+:root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::after {
+  --truiter-lines: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='36' cy='32' r='20'/%3E%3Crect x='64' y='16' width='112' height='13' rx='6.5'/%3E%3Crect x='184' y='16' width='80' height='13' rx='6.5'/%3E%3Crect x='272' y='16' width='24' height='13' rx='6.5'/%3E%3Crect x='64' y='40' height='12' rx='6' style='width:calc(100%25 - 80px)'/%3E%3Crect x='64' y='60' height='12' rx='6' style='width:calc(85%25 - 80px)'/%3E%3Crect x='64' y='88' width='38' height='12' rx='6'/%3E%3Crect x='35%25' y='88' width='38' height='12' rx='6'/%3E%3Crect x='60%25' y='88' width='38' height='12' rx='6'/%3E%3Ccircle cy='94' r='8' style='cx:calc(100%25 - 87px)'/%3E%3Ccircle cy='94' r='8' style='cx:calc(100%25 - 55px)'/%3E%3Ccircle cy='94' r='8' style='cx:calc(100%25 - 23px)'/%3E%3Ccircle cx='36' cy='148' r='20'/%3E%3Crect x='64' y='132' width='112' height='13' rx='6.5'/%3E%3Crect x='184' y='132' width='80' height='13' rx='6.5'/%3E%3Crect x='272' y='132' width='24' height='13' rx='6.5'/%3E%3Crect x='64' y='156' height='12' rx='6' style='width:calc(100%25 - 80px)'/%3E%3Crect x='64' y='180' height='300' rx='16' style='width:calc(100%25 - 80px)'/%3E%3Crect x='64' y='492' width='38' height='12' rx='6'/%3E%3Crect x='35%25' y='492' width='38' height='12' rx='6'/%3E%3Crect x='60%25' y='492' width='38' height='12' rx='6'/%3E%3Ccircle cy='498' r='8' style='cx:calc(100%25 - 87px)'/%3E%3Ccircle cy='498' r='8' style='cx:calc(100%25 - 55px)'/%3E%3Ccircle cy='498' r='8' style='cx:calc(100%25 - 23px)'/%3E%3C/svg%3E") 0 0 / 100% 520px repeat-y;
+  content: "";
+  position: absolute;
+  inset-block-start: calc(100% + 1px);
+  inset-inline-start: 0;
+  width: 100%;
+  height: calc(100vh - 167px);
+  mask: var(--truiter-lines);
+  background-color: var(--x-fg-alpha-08, rgb(127 127 127 / 16%));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s;
+}
+:root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::after {
+  display: none;
+}
+:root[data-truiter-loading~="first"] main header:has([data-pinned-timeline]) + div::before,
+:root[data-truiter-loading~="second"] main header:has([data-pinned-timeline]) + div::after {
+  opacity: 1;
+}
+@media (min-width: 1400px) {
+  :root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::before,
+  :root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::after {
+    display: block;
+    width: 50%;
   }
-  :root[data-truiter-columns] main header:has([data-pinned-timeline]):not(:has(> #truiter-columns)) ~ div:not([data-truiter-column], :has(~ [data-truiter-column])) :has(> .motion-safe\:x-skeleton-shimmer) {
-    break-inside: avoid;
+  :root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::after {
+    inset-inline-start: 50%;
+    mask: var(--truiter-lines), linear-gradient(#000, #000) 0 0 / 1px 100% no-repeat;
   }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::before,
+  :root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::after {
+    animation: truiter-loading 1s ease-in-out infinite alternate;
+  }
+}
+@keyframes truiter-loading {
+  to { background-color: var(--x-fg-alpha-04, rgb(127 127 127 / 9%)); }
 }
 
 /* The title of each column, in place of X's tabs, opens the list of timelines. */
@@ -210,6 +268,14 @@ body.Explore:has(main form[role="search"] input[data-slot="xds-combobox-input"]:
    in the windows where the other pages have them. */
 [data-app-frame-nav] [class*="--x-sidebar-open"] {
   --x-sidebar-open: 1 !important;
+}
+
+/* script.js does the same to the nav, but only after it's on screen. */
+nav:has(> a[href="/home"]) > a:is([href="/i/connect_people"], [href="/i/jf/creators/studio"], [href^="/i/premium_sign_up"]),
+#sidebar-compose-post,
+[data-app-frame-nav] [data-slot="xds-menu-trigger"]:has(.x-avatar) > :first-child,
+[data-app-frame-nav] [data-slot="xds-menu-trigger"]:has(.x-avatar) > :last-child > :first-child {
+  display: none !important;
 }
 
 /* "More" is replaced by Lists, Communities and Settings, added by nav.js. */

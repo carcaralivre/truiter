@@ -101,9 +101,12 @@ let photos = 0;
 const element = (type, props, key = null) => ({type, key, props});
 const refreshed = [];
 let feedError = false;
+// A timeline which takes longer than the other one.
+let slowFeed = '';
 function Feed({api, id}) {
   if (feedError && id === 'for-you') throw new Error('No feed');
   drawnFeeds.push(id);
+  if (id === slowFeed) return '<div class="motion-safe:x-skeleton-shimmer">Loading</div>';
   api.current = {fetchTop: () => refreshed.push(id), refreshOrGoTop: () => refreshed.push(id + ' top')};
   return timeline(`urt:home:${id}:1`, [tweet(10), tweet(11, {social: 'icon-repost-fill'}), AD, SUGGESTIONS]);
 }
@@ -147,7 +150,7 @@ function drawPicker() {
   const header = main.querySelector('header:has([data-pinned-timeline])');
   if (!header) return;
   const drawn = el(`<div>${draw(picker.type(picker.memoizedProps))}</div>`);
-  while (header.nextElementSibling) header.nextElementSibling.remove();
+  for (const old of header.parentElement.querySelectorAll(':scope > :not(header, .composer)')) old.remove();
   for (const child of [...drawn.children]) {
     child.__reactFiber$fixture = {tag: 5, return: picker};
     header.parentElement.append(child);
@@ -191,7 +194,7 @@ function render() {
   if (name === 'home' && asleep) {
     // React has started on it, and isn't done: Hydrating is 4096.
     for (const button of main.querySelectorAll('[role="tab"]')) button.__reactFiber$fixture.flags = 4096;
-    main.firstElementChild.append(el('<div class="composer"><div><div><div class="motion-safe:has-[img[data-loading]]:x-skeleton-shimmer"></div></div></div></div>'), el(`<div><div><div class="lines">${'<div><div class="motion-safe:x-skeleton-shimmer">Loading</div></div>'.repeat(4)}</div></div></div>`));
+    main.firstElementChild.append(el('<div class="composer" style="position: relative"><div><div><div class="motion-safe:has-[img[data-loading]]:x-skeleton-shimmer"></div></div></div></div>'), el(`<div><div><div class="lines">${'<div><div class="motion-safe:x-skeleton-shimmer">Loading</div></div>'.repeat(4)}</div></div></div>`));
   } else if (name === 'home') {
     mountPicker();
     main.querySelector('#manage').onclick = () => { document.body.dataset.managed = 'yes'; };

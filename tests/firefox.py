@@ -219,20 +219,57 @@ def check(client, origin, update):
     # with nothing added to X's markup.
     row = "document.querySelector('main .tabs')"
     loading = f"""const title = part => getComputedStyle({row}, part).content;
-        const lines = [...document.querySelectorAll('main .lines > div')].map(line => Math.round(line.getBoundingClientRect().top));
         return [title('::before'), title('::after'), {shown('main [role=tab]')}, {shown('#manage')},
-          lines[0] === lines[2] && lines[0] < lines[1] &&
-            getComputedStyle(document.querySelector('main .composer > div')).columnCount === 'auto', document.querySelectorAll('#truiter-columns').length].join('|')"""
+          document.querySelectorAll('#truiter-columns').length].join('|')"""
+    state = "document.documentElement.getAttribute('data-truiter-loading')"
+    # Where the gray lines are, what X has in their place, and what else would change later.
+    shape = f"""const composer = document.querySelector('main .composer'), {{width}} = document.querySelector('main').getBoundingClientRect();
+        const lines = ['::before', '::after'].map(part => {{ const style = getComputedStyle(composer, part);
+          return [style.display, style.opacity, Math.round(parseFloat(style.width) / width * 100)].join(); }});
+        return [...lines, getComputedStyle(composer.nextElementSibling).opacity, {shown('main + aside')}, {shown('#more')},
+          {shown('#sidebar-compose-post')}, width > 700].join('|')"""
     client.navigate(origin + "/home?asleep")
-    wait(f"return (() => {{ {loading} }})() === '\"Soccer\"|\"For you\"|false|false|true|0'")
+    wait(f"return (() => {{ {loading} }})() === '\"Soccer\"|\"For you\"|false|false|0'")
+    assert execute(f"return {state}") == "first second"
+    wait(f"return (() => {{ {shape} }})() === 'block,1,50|block,1,50|0|false|false|false|true'")
+    # From here on, every frame: how much of each column there is.
+    execute(f"""{page}.eval(`window.frames = []; (function record() {{
+        window.frames.push([...document.querySelectorAll('main .feed')].map(feed => Number(getComputedStyle(feed.closest('[data-truiter-column]') ?? feed).opacity)));
+        requestAnimationFrame(record); }})()`)""")
     execute(f"{page}.wake()")
     # The timelines are already the ones of the last visit, and the names stay until the titles can take over.
     wait(f"return {columns}.map(column => column.split(',')[0]).join() === 'tag,for-you'")
     assert execute(f"return (() => {{ {loading} }})()").startswith('"Soccer"|"For you"|false|false|')
     execute(f"{page}.wakeTabs()")
     feeds("tag", "for-you")
+    # The gray lines go once, for both columns together.
+    wait(f"return {state} === null")
+    seen = execute(f"return JSON.parse({page}.eval('JSON.stringify(window.frames.filter(frame => frame.length))'))")
+    assert [0, 0] in seen and seen[-1] == [1, 1] and all(len(set(frame)) == 1 for frame in seen), seen
     # Following is what X opens by itself.
     assert execute(f"return {page}.eval('drawnFeeds.slice(1).filter(id => id === \\'following\\').length')") == 0
+    # A column which takes too long doesn't hold the other one.
+    client.navigate(origin + "/home?asleep")
+    execute(f"{page}.eval('slowFeed = \"for-you\"'); {page}.wake(); {page}.wakeTabs()")
+    second = "document.querySelector('[data-truiter-column=second]')"
+    wait(f"return {state} === 'second' && getComputedStyle({second}.previousElementSibling).opacity === '1' && getComputedStyle({second}).opacity === '0'")
+    execute(f"{second}.innerHTML = '<ul><li>Late</li></ul>'")
+    wait(f"return {state} === null && getComputedStyle({second}).opacity === '1'")
+    # Whoever scrolls doesn't wait.
+    client.navigate(origin + "/home?asleep")
+    assert execute(f"return {state}") == "first second"
+    execute("document.body.style.minHeight = '5000px'; scrollTo(0, 500)")
+    wait(f"return {state} === null")
+    # One column has one set of lines, and it's only for a new page.
+    client.navigate(origin + "/home?asleep")
+    resize(1399)
+    wait(f"return (() => {{ {shape} }})().startsWith('block,1,100|none,')")
+    execute(f"{page}.wake(); {page}.wakeTabs()")
+    wait(f"return {state} === null")
+    resize(1440)
+    feeds("tag", "for-you")
+    revisit()
+    assert execute(f"return {state}") is None
     # Narrow windows have X's tabs from the start, and so do all if X never finishes.
     client.navigate(origin + "/home?asleep")
     resize(1399)

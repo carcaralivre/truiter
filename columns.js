@@ -264,6 +264,86 @@
     });
   }
 
+  //#region Loading
+  // A new page of Home shows gray lines (styles.css) until its columns have what
+  // they'll keep: X draws a timeline first, and script.js takes posts out later.
+  const STEADY_FRAMES = 6;
+  const STEADY_TIME = 120;
+  /**
+   * How long a column waits for the other one. Pauses, like those of a tab in
+   * the background, only count as one frame.
+   */
+  const MAX_APART = 1000;
+  const MAX_FRAME = 50;
+  /** The columns with gray lines. */
+  let loading = new Set(["first", "second"]);
+  /** @type {Record<string, {look: string, since: number, frames: number}>} */
+  const looks = {};
+  let apart = 0;
+  let lastFrame = 0;
+
+  /** What a column has on screen, or "" while there's nothing. @param {Element | null | undefined} column */
+  function lookOf(column) {
+    if (!column) return "";
+    const rows = [...column.querySelectorAll("ul > li")].map(row => row.getBoundingClientRect())
+      .filter(({ height, top, bottom }) => height > 1 && bottom > 0 && top < innerHeight)
+      .map(({ top, height }) => `${Math.round(top)}+${Math.round(height)}`);
+    if (rows.length) return rows.join();
+    // No posts, or an error.
+    return column.querySelector('[class~="motion-safe:x-skeleton-shimmer"]') ? "" : column.textContent?.trim() ?? "";
+  }
+
+  /** @param {string} name @param {Element | null | undefined} column @param {number} now */
+  function isSteady(name, column, now) {
+    const look = lookOf(column);
+    const last = looks[name];
+    if (!look || look !== last?.look) {
+      looks[name] = { look, since: now, frames: 0 };
+      return false;
+    }
+    return ++last.frames >= STEADY_FRAMES && now - last.since >= STEADY_TIME;
+  }
+
+  function watchLoading() {
+    if (!enabled || !loading.size) return;
+    // Whoever scrolls already is past the lines.
+    if (location.pathname !== "/home" || scrollY > 100) return finishLoading();
+    const two = wide.matches && !failed;
+    const page = document.querySelector(TAB)?.closest("header")?.parentElement;
+    const second = page?.querySelector(':scope > [data-truiter-column="second"]');
+    const first = second ? second.previousElementSibling : picker && !two ? page?.lastElementChild : null;
+    const now = performance.now();
+    /** @type {string[]} */
+    const ready = [];
+    if (isSteady("first", first, now)) ready.push("first");
+    if (!two || isSteady("second", second, now)) ready.push("second");
+    const waiting = [...loading].filter(name => !ready.includes(name));
+    if (!waiting.length) return finishLoading();
+    if (two && ready.length) apart += Math.min(now - lastFrame, MAX_FRAME);
+    lastFrame = now;
+    if (apart > MAX_APART) {
+      loading = new Set(waiting);
+      root.setAttribute("data-truiter-loading", waiting.join(" "));
+    }
+    requestAnimationFrame(watchLoading);
+  }
+
+  function finishLoading() {
+    if (!loading.size) return;
+    loading.clear();
+    // The posts fade in before the rest of the styles go.
+    root.setAttribute("data-truiter-loading", "");
+    setTimeout(() => root.removeAttribute("data-truiter-loading"), 300);
+  }
+
+  if (document.readyState === "loading" && location.pathname === "/home" && matchMedia("(min-width: 768px)").matches) {
+    root.setAttribute("data-truiter-loading", [...loading].join(" "));
+    requestAnimationFrame(watchLoading);
+    // Whatever happens, Home doesn't stay behind the lines.
+    setTimeout(finishLoading, MAX_WAIT);
+  } else loading.clear();
+  //#endregion
+
   /** @type {Fiber | null} */
   let picker = null;
 
