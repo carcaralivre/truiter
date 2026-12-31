@@ -7,9 +7,9 @@ A slimmed-down build of [Control Panel for Twitter](https://github.com/insin/con
 ## Features
 
 - **Timeline**: Home always opens on Following, newest first, without Retweets, ads, suggestions or “See new Tweets”.
-- **Where you left off**: when you come back to Following, a line marks the newest Tweet you had already seen, and a button takes you there.
+- **Two columns**: in wide windows, Home shows Following and For you side by side. The tab you open goes to the left.
 - **Whole window**: content uses the full width on every page, including Chat, Calls and Grok. Search results keep the sidebar, which has the filters. Tweet text stops at a comfortable width.
-- **Menu**: Lists, Communities and Settings take the place of **More**. The compose button, account switcher and extra items are hidden.
+- **Menu**: Lists, Communities and Settings take the place of **More**. The names in the menu show on every page, including Grok and Chat. The compose button, account switcher and extra items are hidden.
 - **Lists**: the menu of a List gets **Turn off Retweets**, which applies to all Lists.
 - **Blocking** takes one click. Quotes and replies from blocked and muted accounts are hidden.
 - **Tweets**: photos in a grid instead of a carousel, link headlines, links to quotes and interactions, and the account’s country. View counts and Premium upsells are hidden.
@@ -24,7 +24,7 @@ A slimmed-down build of [Control Panel for Twitter](https://github.com/insin/con
 
 ## Privacy
 
-Nothing is sent to the developer or to third parties. To show an account’s country, Truiter asks X’s own API, with your open session. In the browser, it stores only the Retweets setting for Lists and, for each account, the newest Tweet seen in Following (not in private windows). Truiter is independent and not affiliated with X Corp. or Control Panel for Twitter.
+Nothing is sent to the developer or to third parties. To show an account’s country, Truiter asks X’s own API, with your open session. In the browser, it stores only the Retweets setting for Lists. Truiter is independent and not affiliated with X Corp. or Control Panel for Twitter.
 
 ## Development
 

@@ -185,6 +185,22 @@ function refreshListRetweets() {
   if (currentPageType == 'List' || currentPageType == 'HomeTimeline') processCurrentPage()
 }
 
+/** @type {Element | null} */
+let $secondColumn = null
+let secondColumnObservers = new Map()
+
+/**
+ * columns.js can show another timeline on Home, which is filtered on its own.
+ * @param {Element | null} $content
+ */
+function observeSecondColumn($content) {
+  let $column = $content?.querySelector(':scope > [data-truiter-column="second"]') || null
+  if ($column == $secondColumn) return
+  disconnectObservers(secondColumnObservers, 'second column')
+  $secondColumn = $column
+  if ($column) observeTimeline($column, {observers: secondColumnObservers})
+}
+
 /**
  * X gives up on a response which takes more than 10 seconds to start, so give it
  * the response right away and change the data once X reads it.

@@ -6,7 +6,7 @@ from zipfile import ZipFile
 root = Path(__file__).resolve().parents[1]
 version = json.loads((root / "manifest.json").read_text())["version"]
 runtime = {
-    "manifest.json", "script.js", "content.js", "nav.js", "timeline.js", "styles.css",
+    "manifest.json", "script.js", "content.js", "nav.js", "columns.js", "styles.css",
     "README.md", "LICENSE", "NOTICE", "icons/truiter.png",
 }
 source = runtime | {"BUILD.md"} | {

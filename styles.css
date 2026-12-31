@@ -30,6 +30,24 @@ body:is(.Chat, .Calls, .Grok) div:has(> main):not(:has(> aside)) {
   grid-template-columns: minmax(0, 1fr) !important;
 }
 
+/* Two timelines on Home (columns.js). The header and the composer go over both,
+   and the open tab comes first, like its column. */
+main :has(> [data-truiter-column="second"]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+main :has(> [data-truiter-column="second"]) > :not([data-truiter-column="second"], :nth-last-child(2)) {
+  grid-column: 1 / -1;
+}
+[data-truiter-column="second"] {
+  align-self: stretch;
+  border-inline-start: 1px solid var(--x-border-divider, rgb(127 127 127 / 25%));
+}
+main header:has(~ [data-truiter-column="second"]) [role="tab"][aria-selected="true"] {
+  order: -1;
+}
+
 /* Media uses the whole width, but keep the text of Tweets at a length which is
    comfortable to read. Remove this rule for text at full width. */
 main article .whitespace-pre-wrap.wrap-anywhere {
@@ -47,6 +65,12 @@ body.Explore:has(main form[role="search"] input[data-slot="xds-combobox-input"]:
    dock next to it is hidden by script.js. */
 [data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] [data-icon="icon-logo-grok"]) {
   display: none !important;
+}
+
+/* X shows only the icons of the nav on Grok and Chat. Show the names there too,
+   in the windows where the other pages have them. */
+[data-app-frame-nav] [class*="--x-sidebar-open"] {
+  --x-sidebar-open: 1 !important;
 }
 
 /* "More" is replaced by Lists, Communities and Settings, added by nav.js. */
@@ -71,50 +95,4 @@ nav:has(> a[href="/home"]):has(> .truiter-nav)
 }
 [data-slot="xds-menu-content"]:has([data-truiter-list-retweets]:focus) [data-highlighted] {
   background-color: transparent !important;
-}
-
-/* Where you left off (timeline.js). The line and its label take no room, so X's
-   measurements of the row stay right. X's own position for the row wins. */
-:where([data-truiter-left-off]) {
-  position: relative;
-}
-[data-truiter-left-off] {
-  box-shadow: inset 0 2px 0 var(--x-fg-primary, currentColor);
-}
-[data-truiter-left-off]::before {
-  content: "You left off here";
-  position: absolute;
-  z-index: 1;
-  inset-block-start: 0;
-  inset-inline-start: 50%;
-  translate: -50% 0;
-  padding: 1px 10px 2px;
-  border-radius: 0 0 8px 8px;
-  background: var(--x-fg-primary, #0f1419);
-  color: var(--x-fg-inverted, #fff);
-  font-size: 11px;
-  line-height: 16px;
-  pointer-events: none;
-}
-
-#truiter-left-off {
-  position: fixed;
-  z-index: 10;
-  inset-block-start: 72px;
-  inset-inline-start: 50%;
-  translate: -50% 0;
-  padding: 8px 16px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--x-fg-primary, #0f1419);
-  color: var(--x-fg-inverted, #fff);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
-  cursor: pointer;
-}
-#truiter-left-off:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -5px;
 }

@@ -8,5 +8,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["firefox-webext-browser"]
   },
-  "files": ["../content.js", "../nav.js", "../timeline.js"]
+  "files": ["../content.js", "../nav.js", "../columns.js"]
 }

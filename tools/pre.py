@@ -256,6 +256,20 @@ replace("    QUOTE_COUNT: '{formattedCount} {count, plural, one {comentar} other
         "    QUOTE_COUNT: '{formattedCount} {count, plural, one {comentário} other {comentários}}',\n"
         "    REPOST_COUNT: '{formattedCount} {count, plural, one {Retweet} other {Retweets}}',\n")
 
+# The second column on Home, made by columns.js.
+replace("""      $content = $nextContent
+      tweakTimelineTabs($content)
+""", """      $content = $nextContent
+      observeSecondColumn($content)
+      tweakTimelineTabs($content)
+""")
+replace("      $content = null\n      cancelTabWait()\n",
+        "      $content = null\n      observeSecondColumn(null)\n      cancelTabWait()\n")
+replace("    containerSelector: ':scope > div:has(> header[data-page-header])',\n    onContentChanged($nextContent) {\n",
+        "    containerSelector: ':scope > div:has(> header[data-page-header])',\n"
+        "    timelineSelector: ':is([id^=\"urt:\"], [data-cpft-timeline^=\"urt:\"]):not([data-truiter-column=\"second\"] *)',\n"
+        "    onContentChanged($nextContent) {\n")
+
 # Truiter's own code for the new site, and its hook into X's menus.
 replace('//#region Tweet functions\n', inner + '\n//#region Tweet functions\n')
 replace("      if (settings.defaultFollowingToRecent && currentPageType == 'HomeTimeline') {\n",

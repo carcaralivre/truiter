@@ -17,6 +17,10 @@ nav a > span { display: flex; }
 nav .label { display: block; overflow: hidden; max-width: 200px; }
 nav .text-headline2::after { content: attr(data-label); display: block; height: 0; overflow: hidden; font-weight: bold; visibility: hidden; }
 .opacity-0 { opacity: 0; }
+[role="tablist"] { display: flex; }
+/* X's own names for the class and the variables. */
+.\[--x-sidebar-open\:0\] { --x-sidebar-open: 0; }
+nav .label { max-width: calc(200px * var(--x-sidebar-open, 1)); }
 @media (width < 1100px) { nav .label { max-width: 0; } [data-app-frame-nav] { width: 60px; } }
 nav a, nav button { display: flex; padding: 12px; }
 nav svg { display: block; width: 26px; height: 26px; }
@@ -69,7 +73,7 @@ const LINKS = [['/home', 'Home', 'icon-home'], ['/notifications', 'Notifications
 function renderNav() {
   const icon = (name, active) => `<span aria-hidden="true"><span class="icon"><span class="${active ? 'opacity-0' : ''}"><svg data-icon="${name}"><path d="M0 0h24v24z"/></svg></span><span class="${active ? '' : 'opacity-0'}"><svg data-icon="${name}-fill"><path d="M0 0h24v24z"/></svg></span></span>${name === 'icon-bell' ? '<span class="absolute"><span class="bg-btn-brand" aria-label="2 unread">2</span></span>' : ''}</span>`;
   const text = label => `<span class="label" aria-hidden="true"><span class="text-headline2" data-label="${label}">${label}</span></span>`;
-  navContainer.replaceChildren(el(`<div data-rail-overflow><nav>${LINKS.map(([href, label, name]) =>
+  navContainer.replaceChildren(el(`<div data-rail-overflow class="${/^\/i\/(grok|chat)$/.test(location.pathname) ? '[--x-sidebar-open:0]' : ''}"><nav>${LINKS.map(([href, label, name]) =>
     `<a class="group/sidebar-item${href === '/tester' ? ' rail-row-500' : ''}" href="${href}" aria-label="${label}"${href === location.pathname ? ' aria-current="page"' : ''}><span>${icon(name, href === location.pathname)}${text(label)}</span></a>`).join('')}
     <button id="more" class="group/sidebar-item" data-slot="xds-menu-trigger" aria-haspopup="menu" aria-label="More menu items" type="button">More</button></nav><button id="sidebar-compose-post">Post</button></div>`));
   for (const a of navContainer.querySelectorAll('a')) {
@@ -87,26 +91,56 @@ function timeline(id, items) {
   return `<div id="${id}"><ul>${items.map((item, index) => `<li data-index="${index}">${item}</li>`).join('')}</ul></div>`;
 }
 
-// A longer Following, with newer Tweets first and older ones loaded at the end.
-let long = null;
-function longTimeline({newest, count}) {
-  long = {newest, count, tab: 'following'};
-  tab = 'following';
-  render();
-}
-addEventListener('scroll', () => {
-  const list = main.querySelector('ul');
-  if (!long || !list || list.getBoundingClientRect().bottom > innerHeight + 100) return;
-  const start = list.children.length;
-  for (let i = start; i < start + 10; i++) list.append(el(`<li data-index="${i}">${tweet(long.newest - i)}</li>`));
-});
-
 let tab = 'for-you';
 let photos = 0;
+// Home's timelines come from a component, in a few layers, which gets its state
+// from X. This has just enough of React for columns.js.
+const element = (type, props, key = null) => ({type, key, props});
+const refreshed = [];
+let feedError = false;
+function Feed({api, id}) {
+  if (feedError && id === 'for-you') throw new Error('No feed');
+  api.current = {fetchTop: () => refreshed.push(id), refreshOrGoTop: () => refreshed.push(id + ' top')};
+  return timeline(`urt:home:${id}:1`, [tweet(10), tweet(11, {social: 'icon-repost-fill'}), AD, SUGGESTIONS]);
+}
+const Restore = ({children}) => children;
+const feedApi = {current: null};
+function Picker({insertion, onEntriesRendered}) {
+  return element('div', {className: 'feed', children: element(Restore, {children:
+    element(Feed, {api: feedApi, id: tab, insertion, onEntriesRendered, options: {'for-you': {}, following: {}}, scribes: {}})}, tab)});
+}
+let picker = null;
+function draw(node) {
+  if (typeof node !== 'object' || !node) return node ?? '';
+  if (Array.isArray(node)) return node.map(draw).join('');
+  const {type, props} = node;
+  if (type.prototype?.isReactComponent) {
+    const instance = new type(props);
+    try { return draw(instance.render()); }
+    catch (error) { instance.state = type.getDerivedStateFromError(error); return draw(instance.render()); }
+  }
+  if (typeof type === 'function') return draw(type(props));
+  const {children, className, ...rest} = props;
+  return `<${type} class="${className}"${Object.entries(rest).map(([name, value]) => ` ${name}="${value}"`).join('')}>${draw(children)}</${type}>`;
+}
+function mountPicker() {
+  picker = {tag: 0, type: Picker, memoizedProps: {insertion: null, onEntriesRendered() {}, pageImpressionKey: 0}, return: null, alternate: null};
+  picker.memoizedState = {memoizedState: {instanceId: tab}, next: null, queue: {dispatch: () => queueMicrotask(drawPicker)}};
+  drawPicker();
+}
+function drawPicker() {
+  const header = main.querySelector('header:has([data-pinned-timeline])');
+  if (!header) return;
+  const drawn = el(`<div>${draw(picker.type(picker.memoizedProps))}</div>`);
+  while (header.nextElementSibling) header.nextElementSibling.remove();
+  for (const child of [...drawn.children]) {
+    child.__reactFiber$fixture = {tag: 5, return: picker};
+    header.parentElement.append(child);
+  }
+}
 const pages = {
   home: () => `<div><header data-page-header><div role="tablist">${['for-you', 'following'].map(name =>
-    `<button role="tab" data-pinned-timeline="${name}" aria-selected="${name === tab}"${name === tab ? ' data-active' : ''}>${name}</button>`).join('')}</div></header>
-    <div>${timeline(`urt:home:${tab}:1`, long && tab === 'following' ? Array.from({length: long.count}, (_, i) => tweet(long.newest - i)) : [tweet(10), tweet(11, {social: 'icon-repost-fill'}), AD, SUGGESTIONS])}</div></div>`,
+    `<button role="tab" data-pinned-timeline="${name}" aria-selected="${name === tab}"${name === tab ? ' data-active' : ''}>${name}</button>`).join('')}</div></header></div>`,
   list: () => `<div><header data-page-header><h1>Example</h1><button id="list-share" data-slot="xds-menu-trigger" aria-haspopup="menu">Share</button><button id="list-menu" data-slot="xds-menu-trigger" aria-haspopup="menu">…</button></header>
     <div>${timeline('urt:list-tweets:123', [tweet(30), tweet(31, {social: 'icon-repost-fill'})])}</div></div>`,
   tweet: () => `<div><header data-page-header></header>${timeline('urt:conversation:1', [
@@ -135,9 +169,10 @@ function render() {
         other.setAttribute('aria-selected', String(other === button));
         other.toggleAttribute('data-active', other === button);
       }
-      main.querySelector('header + div').replaceChildren(...el(pages.home()).querySelector('header + div').childNodes);
+      drawPicker();
     });
   }
+  if (name === 'home') mountPicker();
   const menu = main.querySelector('#list-menu');
   if (menu) menu.onclick = () => showMenu('list-menu', [['Report List', 'icon-flag'], ['Block @someone', 'icon-block']]);
   const share = main.querySelector('#list-share');
