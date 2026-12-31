@@ -232,6 +232,9 @@ def check(client, origin, update):
     wait(f"return (() => {{ {loading} }})() === '\"Soccer\"|\"For you\"|false|false|0'")
     assert execute(f"return {state}") == "first second"
     wait(f"return (() => {{ {shape} }})() === 'block,1,50|block,1,50|0|false|false|false|true'")
+    # The items of the nav are drawn until they can be added.
+    items = "[document.querySelectorAll('.truiter-nav').length, getComputedStyle(document.querySelector('nav'), '::after').content, document.documentElement.hasAttribute('data-truiter-nav-loading')].join('|')"
+    assert execute(f"return {items}") == '0|"Lists\\a Communities\\a Settings"|true', execute(f"return {items}")
     # From here on, every frame: how much of each column there is.
     execute(f"""{page}.eval(`window.frames = []; (function record() {{
         window.frames.push([...document.querySelectorAll('main .feed')].map(feed => Number(getComputedStyle(feed.closest('[data-truiter-column]') ?? feed).opacity)));
@@ -242,6 +245,7 @@ def check(client, origin, update):
     assert execute(f"return (() => {{ {loading} }})()").startswith('"Soccer"|"For you"|false|false|')
     execute(f"{page}.wakeTabs()")
     feeds("tag", "for-you")
+    assert execute(f"return {items}") == "3|none|false"
     # The gray lines go once, for both columns together.
     wait(f"return {state} === null")
     seen = execute(f"return JSON.parse({page}.eval('JSON.stringify(window.frames.filter(frame => frame.length))'))")

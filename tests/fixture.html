@@ -76,6 +76,7 @@ function renderNav() {
   navContainer.replaceChildren(el(`<div data-rail-overflow class="${/^\/i\/(grok|chat)$/.test(location.pathname) ? '[--x-sidebar-open:0]' : ''}"><nav>${LINKS.map(([href, label, name]) =>
     `<a class="group/sidebar-item${href === '/tester' ? ' rail-row-500' : ''}" href="${href}" aria-label="${label}"${href === location.pathname ? ' aria-current="page"' : ''}><span>${icon(name, href === location.pathname)}${text(label)}</span></a>`).join('')}
     <button id="more" class="group/sidebar-item" data-slot="xds-menu-trigger" aria-haspopup="menu" aria-label="More menu items" type="button">More</button></nav><button id="sidebar-compose-post">Post</button></div>`));
+  navContainer.querySelector('nav').__reactFiber$fixture = {flags: asleep ? 4096 : 0, return: {stateNode: {current: rootFiber}}};
   for (const a of navContainer.querySelectorAll('a')) {
     a.onclick = event => { event.preventDefault(); router.navigate({to: a.getAttribute('href')}); };
   }
@@ -124,9 +125,10 @@ function wake() {
   asleep = false;
   mountPicker();
 }
-// X does the header after the timeline.
+// X does the header and the nav after the timeline.
 function wakeTabs() {
   for (const button of main.querySelectorAll('[role="tab"]')) button.__reactFiber$fixture.flags = 0;
+  navContainer.querySelector('nav').__reactFiber$fixture.flags = 0;
 }
 function draw(node) {
   if (typeof node !== 'object' || !node) return node ?? '';
