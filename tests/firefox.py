@@ -232,6 +232,7 @@ def check(client, origin, update):
     wait(f"return (() => {{ {loading} }})() === '\"Soccer\"|\"For you\"|false|false|0'")
     assert execute(f"return {state}") == "first second"
     wait(f"return (() => {{ {shape} }})() === 'block,1,50|block,1,50|0|false|false|false|true'")
+    assert execute("return ['#post-icons', '#post-icons button', '#post-icons + div'].map(part => getComputedStyle(document.querySelector(part)).top).join()") == "9px,auto,auto"
     # The items of the nav are drawn until they can be added.
     items = "[document.querySelectorAll('.truiter-nav').length, getComputedStyle(document.querySelector('nav'), '::after').content, document.documentElement.hasAttribute('data-truiter-nav-loading')].join('|')"
     assert execute(f"return {items}") == '0|"Lists\\a Communities\\a Settings"|true', execute(f"return {items}")

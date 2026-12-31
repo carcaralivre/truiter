@@ -201,7 +201,7 @@ function render() {
   if (name === 'home' && asleep) {
     // React has started on it, and isn't done: Hydrating is 4096.
     for (const button of main.querySelectorAll('[role="tab"]')) button.__reactFiber$fixture.flags = 4096;
-    main.firstElementChild.append(el('<div class="composer" style="position: relative"><div><div><div class="motion-safe:has-[img[data-loading]]:x-skeleton-shimmer"></div></div></div></div>'), el(`<div><div><div class="lines">${'<div><div class="motion-safe:x-skeleton-shimmer">Loading</div></div>'.repeat(4)}</div></div></div>`));
+    main.firstElementChild.append(el('<div class="composer" style="position: relative"><div><div><div class="motion-safe:has-[img[data-loading]]:x-skeleton-shimmer"></div></div></div><form><div class="justify-between"><div id="post-icons"><button><svg data-icon="icon-gif"></svg></button></div><div><button>Post</button></div></div></form></div>'), el(`<div><div><div class="lines">${'<div><div class="motion-safe:x-skeleton-shimmer">Loading</div></div>'.repeat(4)}</div></div></div>`));
   } else if (name === 'home') {
     mountPicker();
     main.querySelector('#manage').onclick = () => { document.body.dataset.managed = 'yes'; };

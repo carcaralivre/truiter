@@ -246,6 +246,13 @@ main header:has(> #truiter-columns) :has(> [role="tablist"]) {
   border-block-start: 1px solid var(--x-border-normal, rgb(127 127 127 / 25%));
 }
 
+/* The box to post from Home: its icons end where the Post button does, so there's
+   as much space under them as over the avatar. */
+main header:has([data-pinned-timeline]) + div form .justify-between > :first-child:has([data-icon="icon-gif"]) {
+  position: relative;
+  top: 9px;
+}
+
 /* Media uses the whole width, but keep the text of Tweets at a length which is
    comfortable to read. Remove this rule for text at full width. */
 main article .whitespace-pre-wrap.wrap-anywhere {
