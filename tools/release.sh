@@ -10,7 +10,7 @@ trap 'rm -rf "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 
 mkdir -p "$stage/icons"
-cp manifest.json script.js content.js nav.js timeline.js styles.css LICENSE NOTICE README.md "$stage/"
+cp manifest.json script.js content.js nav.js styles.css LICENSE NOTICE README.md "$stage/"
 cp icons/truiter.png "$stage/icons/"
 case "$command" in
   sources)

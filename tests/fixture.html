@@ -87,26 +87,12 @@ function timeline(id, items) {
   return `<div id="${id}"><ul>${items.map((item, index) => `<li data-index="${index}">${item}</li>`).join('')}</ul></div>`;
 }
 
-// A longer Following, with newer Tweets first and older ones loaded at the end.
-let long = null;
-function longTimeline({newest, count}) {
-  long = {newest, count, tab: 'following'};
-  tab = 'following';
-  render();
-}
-addEventListener('scroll', () => {
-  const list = main.querySelector('ul');
-  if (!long || !list || list.getBoundingClientRect().bottom > innerHeight + 100) return;
-  const start = list.children.length;
-  for (let i = start; i < start + 10; i++) list.append(el(`<li data-index="${i}">${tweet(long.newest - i)}</li>`));
-});
-
 let tab = 'for-you';
 let photos = 0;
 const pages = {
   home: () => `<div><header data-page-header><div role="tablist">${['for-you', 'following'].map(name =>
     `<button role="tab" data-pinned-timeline="${name}" aria-selected="${name === tab}"${name === tab ? ' data-active' : ''}>${name}</button>`).join('')}</div></header>
-    <div>${timeline(`urt:home:${tab}:1`, long && tab === 'following' ? Array.from({length: long.count}, (_, i) => tweet(long.newest - i)) : [tweet(10), tweet(11, {social: 'icon-repost-fill'}), AD, SUGGESTIONS])}</div></div>`,
+    <div>${timeline(`urt:home:${tab}:1`, [tweet(10), tweet(11, {social: 'icon-repost-fill'}), AD, SUGGESTIONS])}</div></div>`,
   list: () => `<div><header data-page-header><h1>Example</h1><button id="list-share" data-slot="xds-menu-trigger" aria-haspopup="menu">Share</button><button id="list-menu" data-slot="xds-menu-trigger" aria-haspopup="menu">…</button></header>
     <div>${timeline('urt:list-tweets:123', [tweet(30), tweet(31, {social: 'icon-repost-fill'})])}</div></div>`,
   tweet: () => `<div><header data-page-header></header>${timeline('urt:conversation:1', [

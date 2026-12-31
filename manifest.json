@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Truiter",
-  "version": "3.1",
+  "version": "3.2",
   "description": "Bring back chronological Twitter, without X’s clutter.",
   "browser_specific_settings": {
     "gecko": {
@@ -32,12 +32,6 @@
       "exclude_matches": ["*://*/i/oauth2/authorize*", "*://*/oauth/authorize*", "*://*/account/access*"],
       "js": ["nav.js"],
       "world": "MAIN",
-      "run_at": "document_idle"
-    },
-    {
-      "matches": ["https://x.com/*", "https://twitter.com/*"],
-      "exclude_matches": ["*://*/i/oauth2/authorize*", "*://*/oauth/authorize*", "*://*/account/access*"],
-      "js": ["timeline.js"],
       "run_at": "document_idle"
     }
   ],

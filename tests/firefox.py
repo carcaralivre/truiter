@@ -48,10 +48,6 @@ def fixture_package(path, update=False):
                 old = b'a.classList.add("truiter-nav");'
                 assert data.count(old) == 1
                 data = data.replace(old, old + b' a.dataset.update = "";')
-            if name == "timeline.js":
-                old = b"const AWAY_MS = 10 * 60_000;"
-                assert data.count(old) == 1
-                data = data.replace(old, b"const AWAY_MS = 1500;")
             target.writestr(name, data)
 
 
@@ -264,37 +260,6 @@ def check(client, origin, update):
     time.sleep(0.2)
     assert not execute(f"""return {shown("[data-href='/someone/status/32']")}""")
 
-    # Following remembers the newest Tweet seen on the last visit.
-    execute("window.wrappedJSObject.navigate('/home')")
-    wait("return document.body.classList.contains('HomeTimeline')")
-    left_off = "document.querySelector('[data-truiter-left-off] [data-href]')?.dataset.href"
-    def visit(newest):
-        """Leaves for long enough to count as a new visit, and comes back."""
-        execute("window.wrappedJSObject.navigate('/settings')")
-        time.sleep(2)
-        execute(f"window.wrappedJSObject.navigate('/home'); window.wrappedJSObject.longTimeline({{newest: {newest}, count: 10}})")
-        wait(f"""return document.querySelector('[data-href="/someone/status/{newest}"]') !== null""")
-        time.sleep(0.6)
-    visit(5000)
-    # Nothing new: no line and no button.
-    visit(5000)
-    assert not execute(f"return Boolean({left_off}) || {shown('#truiter-left-off')}")
-    # 40 new ones, after the old list: the button loads the Tweets in between.
-    execute("window.wrappedJSObject.longTimeline({newest: 5040, count: 10})")
-    wait(f"return {shown('#truiter-left-off')}")
-    client.find_element("css selector", "#truiter-left-off").click()
-    wait(f"return {left_off} === '/someone/status/5000' && !{shown('#truiter-left-off')}")
-    top = execute("return document.querySelector('[data-truiter-left-off]').getBoundingClientRect().top")
-    assert 0 < top < 800, top
-    # The line stays for the rest of the visit, and other pages don't have it.
-    execute("scrollTo(0, 0)")
-    time.sleep(0.5)
-    assert execute(f"return {left_off}") == "/someone/status/5000"
-    assert not execute(f"return {shown('#truiter-left-off')}")
-    client.find_element("css selector", "[data-pinned-timeline=for-you]").click()
-    wait("return document.querySelector('[data-truiter-left-off]') === null")
-    execute("window.wrappedJSObject.eval('long = null')")
-
     # An update takes over the open tabs from the previous version, which stops.
     execute("window.wrappedJSObject.navigate('/someone/status/1')")
     wait("return document.querySelectorAll('.cpft-interaction-links').length === 1")
@@ -328,7 +293,7 @@ def check(client, origin, update):
     for tab in (original, other):
         client.switch_to_window(tab)
         assert not execute("return document.documentElement.dataset.truiterError || ''")
-    print("Firefox: timelines, navigation, search, focused Tweet, block confirmation, List Retweets, the place in Following, and updating with open tabs passed")
+    print("Firefox: timelines, navigation, search, focused Tweet, block confirmation, List Retweets, and updating with open tabs passed")
 
 
 def main():

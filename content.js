@@ -29,6 +29,14 @@ browser.storage.local.get({ listRetweets: "ignore" }).then(stored => {
   if (revision === 0) publish(stored.listRetweets);
 }).catch(error => console.warn("Truiter: could not read the Retweets preference", error));
 
+// Version 3.1 marked where the person left off in Following. Clear what it stored,
+// and its button in the tabs which were open during the update.
+document.getElementById("truiter-left-off")?.remove();
+browser.storage.local.get(null).then(stored => {
+  const keys = Object.keys(stored).filter(key => key.startsWith("leftOff:"));
+  if (keys.length) return browser.storage.local.remove(keys);
+}).catch(error => console.warn("Truiter: could not clear the old positions", error));
+
 let pendingWrite = Promise.resolve();
 /** @param {Event} event */
 function toggle(event) {
