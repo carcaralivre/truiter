@@ -30,8 +30,7 @@ body:is(.Chat, .Calls, .Grok) div:has(> main):not(:has(> aside)) {
   grid-template-columns: minmax(0, 1fr) !important;
 }
 
-/* Two timelines on Home (columns.js). The header and the composer go over both,
-   and the open tab comes first, like its column. */
+/* Two timelines on Home (columns.js). The header and the composer go over both. */
 main :has(> [data-truiter-column="second"]) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -44,8 +43,111 @@ main :has(> [data-truiter-column="second"]) > :not([data-truiter-column="second"
   align-self: stretch;
   border-inline-start: 1px solid var(--x-border-divider, rgb(127 127 127 / 25%));
 }
-main header:has(~ [data-truiter-column="second"]) [role="tab"][aria-selected="true"] {
-  order: -1;
+
+/* The title of each column, in place of X's tabs, opens the list of timelines. */
+main header:has(> #truiter-columns) :has(> [role="tablist"]) {
+  display: none !important;
+}
+#truiter-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block-end: .5px solid var(--x-border-normal, rgb(127 127 127 / 25%));
+  color: var(--x-fg-primary, CanvasText);
+}
+#truiter-columns > div {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 56px;
+}
+#truiter-columns button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+#truiter-columns button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--x-btn-ghost-hover, rgb(127 127 127 / 10%));
+}
+#truiter-columns button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+#truiter-columns span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#truiter-columns svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The arrow has its place from the start, so the name doesn't move. */
+#truiter-columns > div > button {
+  position: relative;
+  max-width: calc(100% - 16px);
+  padding: 8px 32px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+#truiter-columns > div > button > svg {
+  position: absolute;
+  inset-inline-end: 10px;
+}
+@media (hover: hover) {
+  #truiter-columns > div > button:not(:hover, :focus-visible, [aria-expanded="true"]) > svg {
+    opacity: 0;
+  }
+}
+#truiter-columns [role="menu"] {
+  position: absolute;
+  inset-block-start: 52px;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: 240px;
+  max-height: min(420px, 100vh - 80px);
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--x-border-normal, rgb(127 127 127 / 25%));
+  border-radius: 12px;
+  background: var(--x-bg-primary, Canvas);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 15%);
+}
+[dir="rtl"] #truiter-columns [role="menu"] {
+  translate: 50% 0;
+}
+#truiter-columns [role="menu"] button {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-weight: 500;
+  text-align: start;
+}
+#truiter-columns [role="menu"] span {
+  flex: 1;
+}
+#truiter-columns [role="menuitemradio"]:not([aria-checked="true"]) svg {
+  color: var(--x-fg-secondary, GrayText);
+}
+#truiter-columns hr {
+  margin: 4px 0;
+  border: 0;
+  border-block-start: 1px solid var(--x-border-normal, rgb(127 127 127 / 25%));
 }
 
 /* Media uses the whole width, but keep the text of Tweets at a length which is

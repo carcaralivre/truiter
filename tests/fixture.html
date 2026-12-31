@@ -91,6 +91,9 @@ function timeline(id, items) {
   return `<div id="${id}"><ul>${items.map((item, index) => `<li data-index="${index}">${item}</li>`).join('')}</ul></div>`;
 }
 
+document.cookie = 'twid=u%3D7';
+const NAMES = {'for-you': 'For you', following: 'Following', 'tag:9': 'Soccer'};
+let pinned = ['tag:9'];
 let tab = 'for-you';
 let photos = 0;
 // Home's timelines come from a component, in a few layers, which gets its state
@@ -107,7 +110,7 @@ const Restore = ({children}) => children;
 const feedApi = {current: null};
 function Picker({insertion, onEntriesRendered}) {
   return element('div', {className: 'feed', children: element(Restore, {children:
-    element(Feed, {api: feedApi, id: tab, insertion, onEntriesRendered, options: {'for-you': {}, following: {}}, scribes: {}})}, tab)});
+    element(Feed, {api: feedApi, id: tab, insertion, onEntriesRendered, options: {'for-you': {}, following: {}}, scribes: Object.fromEntries(pinned.map(id => [id, {}]))})}, tab)});
 }
 let picker = null;
 function draw(node) {
@@ -139,8 +142,8 @@ function drawPicker() {
   }
 }
 const pages = {
-  home: () => `<div><header data-page-header><div role="tablist">${['for-you', 'following'].map(name =>
-    `<button role="tab" data-pinned-timeline="${name}" aria-selected="${name === tab}"${name === tab ? ' data-active' : ''}>${name}</button>`).join('')}</div></header></div>`,
+  home: () => `<div><header data-page-header><div><div class="tabs"><div role="tablist">${['for-you', 'following', ...pinned].map(name =>
+    `<button role="tab" ${name.includes(':') ? '' : `data-pinned-timeline="${name}" `}data-id="${name}" aria-selected="${name === tab}"${name === tab ? ' data-active' : ''}>${NAMES[name]}</button>`).join('')}</div><button id="manage" aria-label="Manage timelines">+</button></div></div></header></div>`,
   list: () => `<div><header data-page-header><h1>Example</h1><button id="list-share" data-slot="xds-menu-trigger" aria-haspopup="menu">Share</button><button id="list-menu" data-slot="xds-menu-trigger" aria-haspopup="menu">…</button></header>
     <div>${timeline('urt:list-tweets:123', [tweet(30), tweet(31, {social: 'icon-repost-fill'})])}</div></div>`,
   tweet: () => `<div><header data-page-header></header>${timeline('urt:conversation:1', [
@@ -163,8 +166,9 @@ function render() {
   for (const button of main.querySelectorAll('[role="tab"]')) {
     // Like X, keep the header and its tabs, and replace only the timeline once
     // the click has been handled.
+    button.__reactFiber$fixture = {memoizedProps: {}, return: {memoizedProps: {value: button.dataset.id, children: button.textContent}, return: null}};
     button.onclick = () => queueMicrotask(() => {
-      tab = button.dataset.pinnedTimeline;
+      tab = button.dataset.id;
       for (const other of main.querySelectorAll('[role="tab"]')) {
         other.setAttribute('aria-selected', String(other === button));
         other.toggleAttribute('data-active', other === button);
@@ -172,7 +176,10 @@ function render() {
       drawPicker();
     });
   }
-  if (name === 'home') mountPicker();
+  if (name === 'home') {
+    mountPicker();
+    main.querySelector('#manage').onclick = () => { document.body.dataset.managed = 'yes'; };
+  }
   const menu = main.querySelector('#list-menu');
   if (menu) menu.onclick = () => showMenu('list-menu', [['Report List', 'icon-flag'], ['Block @someone', 'icon-block']]);
   const share = main.querySelector('#list-share');

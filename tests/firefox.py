@@ -126,39 +126,106 @@ def check(client, origin, update):
     execute("window.wrappedJSObject.navigate('/home')")
     wait("return document.body.classList.contains('HomeTimeline')")
     wait("return document.querySelector('[data-pinned-timeline=following]').getAttribute('aria-selected') === 'true'")
-    # A wide window has a second timeline, filtered like the first.
+    # A wide window has two timelines, filtered alike, each with its title over it.
     columns = """[...document.querySelectorAll('main .feed')].map(feed => {
-        const box = feed.getBoundingClientRect();
         const rows = [...feed.querySelectorAll('li')].map(row => row.firstElementChild.getClientRects().length ? 'shown' : 'hidden');
-        return [feed.querySelector('[id^="urt:"]').id.split(':')[2], Math.round(box.width), ...rows].join();
+        return [feed.querySelector('[id^="urt:"]').id.split(':')[2], Math.round(feed.getBoundingClientRect().width), ...rows].join();
       })"""
-    first = "document.querySelector('main [role=tablist]').getBoundingClientRect().left === document.querySelector('main [role=tab][aria-selected=true]').getBoundingClientRect().left"
-    def feeds(*names):
-        width = execute("return document.querySelector('main').getBoundingClientRect().width") / max(1, len(names))
-        want = [f"{name},{round(width)},shown,hidden,hidden,hidden" for name in names]
-        wait(f"return JSON.stringify({columns}) === {json.dumps(json.dumps(want, separators=(',', ':')))} && {first if len(names) > 1 else 'true'}")
+    titles = "[...document.querySelectorAll('#truiter-columns > div > button')]"
+    names = {"for-you": "For you", "following": "Following", "tag": "Soccer"}
+    def feeds(*ids):
+        width = execute("return document.querySelector('main').getBoundingClientRect().width") / len(ids)
+        want = [f"{id},{round(width)},shown,hidden,hidden,hidden" for id in ids]
+        wait(f"return JSON.stringify({columns}) === {json.dumps(json.dumps(want, separators=(',', ':')))}")
+        # One column has X's own tabs.
+        want = [names[id] for id in ids] if len(ids) > 1 else []
+        wait(f"return JSON.stringify({titles}.map(title => title.textContent)) === {json.dumps(json.dumps(want, separators=(',', ':')))} && {shown('main [role=tablist]')} === {str(len(ids) == 1).lower()}")
+    menu = "[...document.querySelectorAll('#truiter-columns [role=menu] button')]"
+    def open_list(column):
+        client.find_elements("css selector", "#truiter-columns > div > button")[column].click()
+        wait(f"return {menu}.length > 0")
+    def pick(column, name):
+        open_list(column)
+        client.execute_script(f"{menu}.find(item => item.textContent === arguments[0]).click()", [name])
+        wait(f"return {menu}.length === 0")
+    page = "window.wrappedJSObject"
+    def revisit(change=""):
+        """Leaves Home and comes back, with a change to the page in between."""
+        execute(f"{page}.navigate('/settings'); {page}.eval({json.dumps(change)})")
+        wait("return !document.body.classList.contains('HomeTimeline')")
+        execute(f"{page}.navigate('/home')")
     feeds("following", "for-you")
-    # They refresh together.
-    assert execute("const page = window.wrappedJSObject; page.eval('refreshed.length = 0; feedApi.current.fetchTop()'); return page.eval('refreshed.join()')") == "for-you,following"
-    # The open tab goes first, and narrow windows only have that one.
-    client.find_element("css selector", "[data-pinned-timeline=for-you]").click()
-    feeds("for-you", "following")
+    # X refreshes the open timeline, and the other one goes along.
+    assert execute(f"{page}.eval('refreshed.length = 0; feedApi.current.fetchTop()'); return {page}.eval('refreshed.join()')") == "for-you,following"
+    # Going to the top is up to the first one: two at once would leave the page displaced.
+    go_top = f"{page}.eval('refreshed.length = 0; feedApi.current.refreshOrGoTop()'); return {page}.eval('refreshed.join()')"
+    assert execute(go_top) == "for-you,following top"
+    execute("document.body.style.minHeight = '5000px'; scrollTo(0, 1000)")
+    wait("return scrollY === 1000")
+    assert execute(go_top) == "following top"
+    execute("document.body.style.minHeight = ''; scrollTo(0, 0)")
+    # The list has X's order, what's in each column, and the way to pin others.
+    open_list(1)
+    assert execute(f"return {menu}.map(item => [item.textContent, item.getAttribute('aria-checked'), item.getAttribute('aria-label')].join())") == [
+        "For you,true,", "Following,false,Following, swap columns", "Soccer,false,", "Manage timelines,,"]
+    for box, title in execute(f"""return [[document.querySelector('#truiter-columns [role=menu]'), {titles}[1]].map(e => {{
+            const box = e.getBoundingClientRect(); return Math.round(box.left + box.width / 2); }})]"""):
+        assert abs(box - title) <= 1, (box, title)
+    # Keyboard: the current one has the focus, and Escape goes back to the title.
+    active = "document.activeElement.textContent"
+    assert execute(f"return {active}") == "For you"
+    for key, name in ((Keys.ARROW_DOWN, "Following"), (Keys.ARROW_UP, "For you"), (Keys.ARROW_UP, "Manage timelines"), (Keys.HOME, "For you")):
+        client.get_active_element().send_keys(key)
+        assert execute(f"return {active}") == name, (name, execute(f"return {active}"))
+    client.get_active_element().send_keys(Keys.ESCAPE)
+    assert execute(f"return {menu}.length === 0 && document.activeElement === {titles}[1]")
+    # A click outside closes it, and the rest of the bar doesn't open it.
+    open_list(0)
+    client.find_element("css selector", "main .feed + .feed").click()
+    wait(f"return {menu}.length === 0")
+    # Only the column of the title changes; the timeline of the other one swaps them.
+    pick(1, "Soccer")
+    feeds("following", "tag")
+    pick(0, "Soccer")
+    feeds("tag", "following")
+    pick(1, "For you")
+    feeds("tag", "for-you")
+    # The current one refreshes, alone.
+    execute(f"{page}.eval('refreshed.length = 0')")
+    pick(0, "Soccer")
+    assert execute(f"return {page}.eval('refreshed.join()')") == "tag:9"
+    pick(0, "Manage timelines")
+    assert execute("return document.body.dataset.managed") == "yes"
+    # Narrow windows have X's tabs, on X's own choice.
     resize(1399)
-    feeds("for-you")
-    resize(1400)
-    feeds("for-you", "following")
-    client.find_element("css selector", "[data-pinned-timeline=following]").click()
-    feeds("following", "for-you")
-    # Each visit to Home gets it, and an error in it leaves the first alone.
-    execute("window.wrappedJSObject.navigate('/settings'); window.wrappedJSObject.eval('feedError = true')")
-    execute("window.wrappedJSObject.navigate('/home')")
     feeds("following")
-    execute("window.wrappedJSObject.navigate('/settings'); window.wrappedJSObject.eval('feedError = false')")
-    execute("window.wrappedJSObject.navigate('/home')")
+    resize(1400)
+    feeds("tag", "for-you")
+    # A new page has the same choice, and so does a pinned timeline which comes back.
+    client.navigate(origin + "/home")
+    feeds("tag", "for-you")
+    revisit("pinned = []")
+    feeds("following", "for-you")
+    revisit("pinned = ['tag:9']")
+    feeds("tag", "for-you")
+    # Another account has its own.
+    revisit("document.cookie = 'twid=u%3D8'")
+    feeds("following", "for-you")
+    revisit("document.cookie = 'twid=u%3D7'")
+    feeds("tag", "for-you")
+    pick(0, "Following")
+    feeds("following", "for-you")
+    # An error in the second column leaves Home as X made it.
+    revisit("feedError = true")
+    feeds("following")
+    revisit("feedError = false")
     feeds("following", "for-you")
     # X's own tabs still work.
+    resize(1399)
+    feeds("following")
     client.find_element("css selector", "[data-pinned-timeline=for-you]").click()
     wait("return document.querySelector('[data-pinned-timeline=for-you]').getAttribute('aria-selected') === 'true'")
+    resize(1440)
 
     nav_is_aligned(True)
     resize(900)
@@ -326,7 +393,7 @@ def check(client, origin, update):
     for tab in (original, other):
         client.switch_to_window(tab)
         assert not execute("return document.documentElement.dataset.truiterError || ''")
-    print("Firefox: timelines, both columns, navigation, search, focused Tweet, block confirmation, List Retweets, and updating with open tabs passed")
+    print("Firefox: timelines, the two columns and their lists, navigation, search, focused Tweet, block confirmation, List Retweets, and updating with open tabs passed")
 
 
 def main():
