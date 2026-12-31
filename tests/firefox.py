@@ -310,9 +310,16 @@ def check(client, origin, update):
     wait("return document.querySelector('[data-pinned-timeline=for-you]').getAttribute('aria-selected') === 'true'")
     resize(1440)
 
+    # The account button is a circle around its dots.
+    def account_is_round():
+        box = execute("""const [button, dots] = ['.account', '.account svg'].map(selector => document.querySelector(selector).getBoundingClientRect());
+            return [button.width, button.height, dots.left - button.left, dots.top - button.top].map(Math.round).join()""")
+        assert box == "48,48,14,14", box
     nav_is_aligned(True)
+    account_is_round()
     resize(900)
     nav_is_aligned(False)
+    account_is_round()
     named = "document.querySelector('#truiter-nav-lists').dispatchEvent(new PointerEvent('pointerenter')); return document.querySelector('#truiter-nav-lists').title"
     assert execute(named) == "Lists"
     # Short windows keep the items X would move to "More".

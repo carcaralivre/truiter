@@ -279,6 +279,24 @@ nav:has(> a[href="/home"]) > a:is([href="/i/connect_people"], [href="/i/jf/creat
   display: none !important;
 }
 
+/* What script.js leaves of the account button is "…": a circle as high as the
+   items of the nav, and under their icons while the nav has no names. */
+:root [data-app-frame-nav] [data-slot="xds-menu-trigger"]:has(.x-avatar) {
+  justify-content: center;
+  width: 48px !important;
+  height: 48px;
+  margin-block: 4px;
+  margin-inline: auto calc(4px * (1 - var(--x-sidebar-expanded, 1))) !important;
+  padding: 0;
+  & > :last-child {
+    flex: none !important;
+    padding: 0;
+    & > :last-child {
+      margin: 0;
+    }
+  }
+}
+
 /* "More" is replaced by Lists, Communities and Settings, added by nav.js. */
 nav:has(> a[href="/home"]):is(:has(> .truiter-nav), :root[data-truiter-nav-loading] *)
   :is(button[aria-haspopup="menu"], [data-slot="xds-menu-trigger"]):not(:has(.x-avatar)) {
