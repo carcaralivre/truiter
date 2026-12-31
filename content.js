@@ -7,11 +7,13 @@ let listRetweets = "ignore";
 let revision = 0;
 /** The timelines of Home's columns, by account. @type {Record<string, string[]> | undefined} */
 let columns;
+/** Their names. @type {Record<string, string[]>} */
+let columnNames = {};
 
 /** @param {unknown} value */
 function publish(value) {
   listRetweets = value === "hide" ? "hide" : "ignore";
-  settings.textContent = JSON.stringify({ listRetweets, columns });
+  settings.textContent = JSON.stringify({ listRetweets, columns, columnNames });
 }
 
 if (!existing) {
@@ -23,8 +25,9 @@ if (!existing) {
 
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (changes.columns) {
-    columns = changes.columns.newValue ?? {};
+  if (changes.columns || changes.columnNames) {
+    if (changes.columns) columns = changes.columns.newValue ?? {};
+    if (changes.columnNames) columnNames = changes.columnNames.newValue ?? {};
     publish(listRetweets);
   }
   if (!changes.listRetweets) return;
@@ -32,8 +35,8 @@ browser.storage.onChanged.addListener((changes, area) => {
   publish(changes.listRetweets.newValue);
 });
 
-browser.storage.local.get({ listRetweets: "ignore", columns: {} }).then(stored => {
-  columns ??= stored.columns;
+browser.storage.local.get({ listRetweets: "ignore", columns: {}, columnNames: {} }).then(stored => {
+  if (!columns) ({ columns, columnNames } = stored);
   publish(revision === 0 ? stored.listRetweets : listRetweets);
 }).catch(error => {
   console.warn("Truiter: could not read the preferences", error);
@@ -54,17 +57,22 @@ let pendingWrite = Promise.resolve();
 // columns.js runs in the page's world, so what it sends is checked here.
 document.addEventListener("truiter:columns", event => {
   if (browser.extension.inIncognitoContext) return;
-  /** @type {{account?: unknown, feeds?: unknown}} */
+  /** @type {{account?: unknown, feeds?: unknown, names?: unknown}} */
   let choice;
   try { choice = JSON.parse(String(/** @type {CustomEvent} */ (event).detail)); } catch { return; }
-  const { account, feeds } = choice ?? {};
+  const { account, feeds, names } = choice ?? {};
   if (typeof account !== "string" || !/^\d{0,20}$/.test(account)) return;
   if (!Array.isArray(feeds) || feeds.length !== 2 || feeds[0] === feeds[1] ||
       !feeds.every(id => typeof id === "string" && /^[\w:-]{1,100}$/.test(id))) return;
+  if (!Array.isArray(names) || names.length !== 2 ||
+      !names.every(name => typeof name === "string" && name.length <= 100)) return;
   pendingWrite = pendingWrite.then(async () => {
     try {
-      const stored = await browser.storage.local.get({ columns: {} });
-      await browser.storage.local.set({ columns: { ...stored.columns, [account]: feeds } });
+      const stored = await browser.storage.local.get({ columns: {}, columnNames: {} });
+      await browser.storage.local.set({
+        columns: { ...stored.columns, [account]: feeds },
+        columnNames: { ...stored.columnNames, [account]: names },
+      });
     } catch (error) {
       console.warn("Truiter: could not save the columns", error);
     }

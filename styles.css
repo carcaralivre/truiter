@@ -30,11 +30,13 @@ body:is(.Chat, .Calls, .Grok) div:has(> main):not(:has(> aside)) {
   grid-template-columns: minmax(0, 1fr) !important;
 }
 
-/* Two timelines on Home (columns.js). The header and the composer go over both. */
+/* Two timelines on Home (columns.js). The header and the composer go over both,
+   and stay at the top while the timelines are too short to fill the window. */
 main :has(> [data-truiter-column="second"]) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
+  align-content: start;
 }
 main :has(> [data-truiter-column="second"]) > :not([data-truiter-column="second"], :nth-last-child(2)) {
   grid-column: 1 / -1;
@@ -42,6 +44,103 @@ main :has(> [data-truiter-column="second"]) > :not([data-truiter-column="second"
 [data-truiter-column="second"] {
   align-self: stretch;
   border-inline-start: 1px solid var(--x-border-divider, rgb(127 127 127 / 25%));
+}
+
+/* Until X's tabs can be replaced, the titles of the last visit are over them. */
+@media (min-width: 1400px) {
+  :root[data-truiter-columns] main header:not(:has(> #truiter-columns)) :has(> [role="tablist"] [data-pinned-timeline]) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    color: var(--x-fg-primary, CanvasText);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+  }
+  :root[data-truiter-columns] main header:not(:has(> #truiter-columns)) :has(> [role="tablist"] [data-pinned-timeline]) > * {
+    display: none !important;
+  }
+  /* The name is where it will be next to its arrow. */
+  :root[data-truiter-columns] main header :has(> [role="tablist"] [data-pinned-timeline])::before,
+  :root[data-truiter-columns] main header :has(> [role="tablist"] [data-pinned-timeline])::after {
+    content: var(--truiter-title-1, "");
+    overflow: hidden;
+    padding-inline: 24px 42px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :root[data-truiter-columns] main header :has(> [role="tablist"] [data-pinned-timeline])::after {
+    content: var(--truiter-title-2, "");
+  }
+}
+
+/* Home loads in its final shape, and changes once: from gray lines to the posts
+   of both columns, already filtered (columns.js tells when). script.js only starts
+   after X's first paint, so what it does to the layout of Home is here too. */
+:root[data-truiter-loading] main {
+  --x-timeline-max-width: none !important;
+  max-width: none !important;
+}
+:root[data-truiter-loading] div:has(> main) {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+:root[data-truiter-loading] :is(
+  main + aside,
+  [data-slot="xds-dock-window"]
+) {
+  display: none !important;
+}
+/* Only for the posts: X's own gray lines have to go at once. */
+:root[data-truiter-loading]:not([data-truiter-loading~="first"]) main header:has([data-pinned-timeline]) + div ~ div:not([data-truiter-column]),
+:root[data-truiter-loading]:not([data-truiter-loading~="second"]) [data-truiter-column="second"] {
+  transition: opacity .15s !important;
+}
+:root[data-truiter-loading~="first"] main header:has([data-pinned-timeline]) + div ~ div:not([data-truiter-column]),
+:root[data-truiter-loading~="second"] [data-truiter-column="second"] {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+:root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::before,
+:root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::after {
+  --truiter-lines: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='36' cy='32' r='20'/%3E%3Crect x='64' y='16' width='112' height='13' rx='6.5'/%3E%3Crect x='184' y='16' width='80' height='13' rx='6.5'/%3E%3Crect x='272' y='16' width='24' height='13' rx='6.5'/%3E%3Crect x='64' y='40' height='12' rx='6' style='width:calc(100%25 - 80px)'/%3E%3Crect x='64' y='60' height='12' rx='6' style='width:calc(85%25 - 80px)'/%3E%3Crect x='64' y='88' width='38' height='12' rx='6'/%3E%3Crect x='35%25' y='88' width='38' height='12' rx='6'/%3E%3Crect x='60%25' y='88' width='38' height='12' rx='6'/%3E%3Ccircle cy='94' r='8' style='cx:calc(100%25 - 87px)'/%3E%3Ccircle cy='94' r='8' style='cx:calc(100%25 - 55px)'/%3E%3Ccircle cy='94' r='8' style='cx:calc(100%25 - 23px)'/%3E%3Ccircle cx='36' cy='148' r='20'/%3E%3Crect x='64' y='132' width='112' height='13' rx='6.5'/%3E%3Crect x='184' y='132' width='80' height='13' rx='6.5'/%3E%3Crect x='272' y='132' width='24' height='13' rx='6.5'/%3E%3Crect x='64' y='156' height='12' rx='6' style='width:calc(100%25 - 80px)'/%3E%3Crect x='64' y='180' height='300' rx='16' style='width:calc(100%25 - 80px)'/%3E%3Crect x='64' y='492' width='38' height='12' rx='6'/%3E%3Crect x='35%25' y='492' width='38' height='12' rx='6'/%3E%3Crect x='60%25' y='492' width='38' height='12' rx='6'/%3E%3Ccircle cy='498' r='8' style='cx:calc(100%25 - 87px)'/%3E%3Ccircle cy='498' r='8' style='cx:calc(100%25 - 55px)'/%3E%3Ccircle cy='498' r='8' style='cx:calc(100%25 - 23px)'/%3E%3C/svg%3E") 0 0 / 100% 520px repeat-y;
+  content: "";
+  position: absolute;
+  inset-block-start: calc(100% + 1px);
+  inset-inline-start: 0;
+  width: 100%;
+  height: calc(100vh - 167px);
+  mask: var(--truiter-lines);
+  background-color: var(--x-fg-alpha-08, rgb(127 127 127 / 16%));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s;
+}
+:root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::after {
+  display: none;
+}
+:root[data-truiter-loading~="first"] main header:has([data-pinned-timeline]) + div::before,
+:root[data-truiter-loading~="second"] main header:has([data-pinned-timeline]) + div::after {
+  opacity: 1;
+}
+@media (min-width: 1400px) {
+  :root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::before,
+  :root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::after {
+    display: block;
+    width: 50%;
+  }
+  :root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::after {
+    inset-inline-start: 50%;
+    mask: var(--truiter-lines), linear-gradient(#000, #000) 0 0 / 1px 100% no-repeat;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::before,
+  :root[data-truiter-loading] main header:has([data-pinned-timeline]) + div::after {
+    animation: truiter-loading 1s ease-in-out infinite alternate;
+  }
+}
+@keyframes truiter-loading {
+  to { background-color: var(--x-fg-alpha-04, rgb(127 127 127 / 9%)); }
 }
 
 /* The title of each column, in place of X's tabs, opens the list of timelines. */
@@ -98,15 +197,12 @@ main header:has(> #truiter-columns) :has(> [role="tablist"]) {
 }
 /* The arrow has its place from the start, so the name doesn't move. */
 #truiter-columns > div > button {
-  position: relative;
+  gap: 4px;
   max-width: calc(100% - 16px);
-  padding: 8px 32px;
+  padding-block: 8px;
+  padding-inline: 16px 12px;
   border-radius: 999px;
   font-weight: 600;
-}
-#truiter-columns > div > button > svg {
-  position: absolute;
-  inset-inline-end: 10px;
 }
 @media (hover: hover) {
   #truiter-columns > div > button:not(:hover, :focus-visible, [aria-expanded="true"]) > svg {
@@ -150,6 +246,13 @@ main header:has(> #truiter-columns) :has(> [role="tablist"]) {
   border-block-start: 1px solid var(--x-border-normal, rgb(127 127 127 / 25%));
 }
 
+/* The box to post from Home: its icons end where the Post button does, so there's
+   as much space under them as over the avatar. */
+main header:has([data-pinned-timeline]) + div form .justify-between > :first-child:has([data-icon="icon-gif"]) {
+  position: relative;
+  top: 9px;
+}
+
 /* Media uses the whole width, but keep the text of Tweets at a length which is
    comfortable to read. Remove this rule for text at full width. */
 main article .whitespace-pre-wrap.wrap-anywhere {
@@ -175,16 +278,76 @@ body.Explore:has(main form[role="search"] input[data-slot="xds-combobox-input"]:
   --x-sidebar-open: 1 !important;
 }
 
+/* script.js does the same to the nav, but only after it's on screen. */
+nav:has(> a[href="/home"]) > a:is([href="/i/connect_people"], [href="/i/jf/creators/studio"], [href^="/i/premium_sign_up"]),
+#sidebar-compose-post,
+[data-app-frame-nav] [data-slot="xds-menu-trigger"]:has(.x-avatar) > :first-child,
+[data-app-frame-nav] [data-slot="xds-menu-trigger"]:has(.x-avatar) > :last-child > :first-child {
+  display: none !important;
+}
+
+/* What script.js leaves of the account button is "…": a circle as high as the
+   items of the nav, and under their icons while the nav has no names. */
+:root [data-app-frame-nav] [data-slot="xds-menu-trigger"]:has(.x-avatar) {
+  justify-content: center;
+  width: 48px !important;
+  height: 48px;
+  margin-block: 4px;
+  margin-inline: auto calc(4px * (1 - var(--x-sidebar-expanded, 1))) !important;
+  padding: 0;
+  & > :last-child {
+    flex: none !important;
+    padding: 0;
+    & > :last-child {
+      margin: 0;
+    }
+  }
+}
+
 /* "More" is replaced by Lists, Communities and Settings, added by nav.js. */
-nav:has(> a[href="/home"]):has(> .truiter-nav)
+nav:has(> a[href="/home"]):is(:has(> .truiter-nav), :root[data-truiter-nav-loading] *)
   :is(button[aria-haspopup="menu"], [data-slot="xds-menu-trigger"]):not(:has(.x-avatar)) {
   display: none !important;
 }
 
 /* On short windows X moves nav items to "More" with a container query. Keep
    them in the nav, which scrolls, as "More" isn't there to hold them. */
-[data-rail-overflow]:has(.truiter-nav) {
+[data-rail-overflow]:is(:has(.truiter-nav), :root[data-truiter-nav-loading] *) {
   container-name: none !important;
+}
+
+/* Until nav.js can add them, a drawing of the same items: icons, and the names
+   in English (X's translations come later). */
+:root[data-truiter-nav-loading] nav:has(> a[href="/home"]):has(> a[href="/notifications"]):not(:has(> .truiter-nav, > a:is([href$="/lists"], [href$="/communities"], [href^="/settings"]))) {
+  &::before, &::after {
+    order: 1;
+    flex: none;
+    height: 144px;
+    pointer-events: none;
+  }
+  &::before {
+    content: "";
+    width: 48px;
+    background-color: var(--x-fg-primary, currentColor);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='144'%3E%3Cpath transform='translate(10 10) scale(1.16667)' fill-rule='evenodd' d='M3 4.5C3 3.12 4.12 2 5.5 2h13C19.88 2 21 3.12 21 4.5v15c0 1.38-1.12 2.5-2.5 2.5h-13C4.12 22 3 20.88 3 19.5v-15zM5.5 4c-.28 0-.5.22-.5.5v15c0 .28.22.5.5.5h13c.28 0 .5-.22.5-.5v-15c0-.28-.22-.5-.5-.5h-13zM16 10H8V8h8v2zm-8 2h8v2H8v-2z'/%3E%3Cpath transform='translate(10 58) scale(1.16667)' fill-rule='evenodd' d='M7 12c1.42 0 2.74.42 3.84 1.15a9 9 0 0 0-1.2 1.6A5 5 0 0 0 2 19h6.5v2H0v-2a7 7 0 0 1 7-7M17 12a7 7 0 0 1 7 7v2H10v-2a7 7 0 0 1 7-7m0 2a5 5 0 0 0-5 5h10a5 5 0 0 0-5-5M7 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4m10-2a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4'/%3E%3Cpath transform='translate(10 106) scale(1.16667)' fill-rule='evenodd' d='M10.54 1.75h2.92l1.57 2.36c.11.17.32.25.53.21l2.53-.59 2.17 2.17-.58 2.54c-.05.2.04.41.21.53l2.36 1.57v2.92l-2.36 1.57c-.17.12-.26.33-.21.53l.58 2.54-2.17 2.17-2.53-.59c-.21-.04-.42.04-.53.21l-1.57 2.36h-2.92l-1.58-2.36c-.11-.17-.32-.25-.52-.21l-2.54.59-2.17-2.17.58-2.54c.05-.2-.03-.41-.21-.53l-2.35-1.57v-2.92L4.1 8.97c.18-.12.26-.33.21-.53L3.73 5.9 5.9 3.73l2.54.59c.2.04.41-.04.52-.21l1.58-2.36zm1.07 2l-.98 1.47C10.05 6.08 9 6.5 7.99 6.27l-1.46-.34-.6.6.33 1.46c.24 1.01-.18 2.07-1.05 2.64l-1.46.98v.78l1.46.98c.87.57 1.29 1.63 1.05 2.64l-.33 1.46.6.6 1.46-.34c1.01-.23 2.06.19 2.64 1.05l.98 1.47h.78l.97-1.47c.58-.86 1.63-1.28 2.65-1.05l1.45.34.61-.6-.34-1.46c-.23-1.01.18-2.07 1.05-2.64l1.47-.98v-.78l-1.47-.98c-.87-.57-1.28-1.63-1.05-2.64l.34-1.46-.61-.6-1.45.34c-1.02.23-2.07-.19-2.65-1.05l-.97-1.47h-.78zM12 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5c.83 0 1.5-.67 1.5-1.5s-.67-1.5-1.5-1.5zM8.5 12c0-1.93 1.57-3.5 3.5-3.5s3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5-3.5-1.57-3.5-3.5z'/%3E%3C/svg%3E") no-repeat;
+  }
+  &::after {
+    content: "";
+    box-sizing: border-box;
+    max-width: calc(200px * var(--x-sidebar-expanded, 1));
+    margin-block-start: -144px;
+    margin-inline-start: 38px;
+    padding-inline-start: calc(20px * var(--x-sidebar-expanded, 1));
+    overflow: hidden;
+    color: var(--x-fg-primary, currentColor);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 48px;
+    white-space: pre;
+  }
+  &:lang(en)::after {
+    content: "Lists\A Communities\A Settings";
+  }
 }
 
 /* The Retweets item which script.js adds to the List menu doesn't get X's own

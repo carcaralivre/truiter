@@ -155,6 +155,12 @@ def check(client, origin, update):
         wait("return !document.body.classList.contains('HomeTimeline')")
         execute(f"{page}.navigate('/home')")
     feeds("following", "for-you")
+    # Short timelines, like the gray lines while they load, don't push each other down.
+    assert execute("""const page = document.querySelector('main > div');
+        page.style.minHeight = '3000px';
+        const gap = document.querySelector('main .feed').getBoundingClientRect().top - document.querySelector('main header').getBoundingClientRect().bottom;
+        page.style.minHeight = '';
+        return Math.round(gap)""") == 0
     # X refreshes the open timeline, and the other one goes along.
     assert execute(f"{page}.eval('refreshed.length = 0; feedApi.current.fetchTop()'); return {page}.eval('refreshed.join()')") == "for-you,following"
     # Going to the top is up to the first one: two at once would leave the page displaced.
@@ -164,6 +170,11 @@ def check(client, origin, update):
     wait("return scrollY === 1000")
     assert execute(go_top) == "following top"
     execute("document.body.style.minHeight = ''; scrollTo(0, 0)")
+    # The name and its arrow are in the middle of the title, and it's under the middle of the column.
+    left, right, middle = execute(f"""const [name, arrow, title, cell] = ['span', 'svg', null, null].map((part, index) =>
+          (part ? {titles}[1].querySelector(part) : index === 2 ? {titles}[1] : {titles}[1].parentElement).getBoundingClientRect());
+        return [name.left - title.left, title.right - arrow.right + arrow.width / 4, title.left + title.width / 2 - cell.left - cell.width / 2]""")
+    assert abs(left - right) < 1 and abs(middle) < 1, (left, right, middle)
     # The list has X's order, what's in each column, and the way to pin others.
     open_list(1)
     assert execute(f"return {menu}.map(item => [item.textContent, item.getAttribute('aria-checked'), item.getAttribute('aria-label')].join())") == [
@@ -204,6 +215,79 @@ def check(client, origin, update):
     # A new page has the same choice, and so does a pinned timeline which comes back.
     client.navigate(origin + "/home")
     feeds("tag", "for-you")
+    # While X loads it, Home already has the names of the last visit and two columns,
+    # with nothing added to X's markup.
+    row = "document.querySelector('main .tabs')"
+    loading = f"""const title = part => getComputedStyle({row}, part).content;
+        return [title('::before'), title('::after'), {shown('main [role=tab]')}, {shown('#manage')},
+          document.querySelectorAll('#truiter-columns').length].join('|')"""
+    state = "document.documentElement.getAttribute('data-truiter-loading')"
+    # Where the gray lines are, what X has in their place, and what else would change later.
+    shape = f"""const composer = document.querySelector('main .composer'), {{width}} = document.querySelector('main').getBoundingClientRect();
+        const lines = ['::before', '::after'].map(part => {{ const style = getComputedStyle(composer, part);
+          return [style.display, style.opacity, Math.round(parseFloat(style.width) / width * 100)].join(); }});
+        return [...lines, getComputedStyle(composer.nextElementSibling).opacity, {shown('main + aside')}, {shown('#more')},
+          {shown('#sidebar-compose-post')}, width > 700].join('|')"""
+    client.navigate(origin + "/home?asleep")
+    wait(f"return (() => {{ {loading} }})() === '\"Soccer\"|\"For you\"|false|false|0'")
+    assert execute(f"return {state}") == "first second"
+    wait(f"return (() => {{ {shape} }})() === 'block,1,50|block,1,50|0|false|false|false|true'")
+    assert execute("return ['#post-icons', '#post-icons button', '#post-icons + div'].map(part => getComputedStyle(document.querySelector(part)).top).join()") == "9px,auto,auto"
+    # The items of the nav are drawn until they can be added.
+    items = "[document.querySelectorAll('.truiter-nav').length, getComputedStyle(document.querySelector('nav'), '::after').content, document.documentElement.hasAttribute('data-truiter-nav-loading')].join('|')"
+    assert execute(f"return {items}") == '0|"Lists\\a Communities\\a Settings"|true', execute(f"return {items}")
+    # From here on, every frame: how much of each column there is.
+    execute(f"""{page}.eval(`window.frames = []; (function record() {{
+        window.frames.push([...document.querySelectorAll('main .feed')].map(feed => Number(getComputedStyle(feed.closest('[data-truiter-column]') ?? feed).opacity)));
+        requestAnimationFrame(record); }})()`)""")
+    execute(f"{page}.wake()")
+    # The timelines are already the ones of the last visit, and the names stay until the titles can take over.
+    wait(f"return {columns}.map(column => column.split(',')[0]).join() === 'tag,for-you'")
+    assert execute(f"return (() => {{ {loading} }})()").startswith('"Soccer"|"For you"|false|false|')
+    execute(f"{page}.wakeTabs()")
+    feeds("tag", "for-you")
+    assert execute(f"return {items}") == "3|none|false"
+    # The gray lines go once, for both columns together.
+    wait(f"return {state} === null")
+    seen = execute(f"return JSON.parse({page}.eval('JSON.stringify(window.frames.filter(frame => frame.length))'))")
+    assert [0, 0] in seen and seen[-1] == [1, 1] and all(len(set(frame)) == 1 for frame in seen), seen
+    # Following is what X opens by itself.
+    assert execute(f"return {page}.eval('drawnFeeds.slice(1).filter(id => id === \\'following\\').length')") == 0
+    # A column which takes too long doesn't hold the other one.
+    client.navigate(origin + "/home?asleep")
+    execute(f"{page}.eval('slowFeed = \"for-you\"'); {page}.wake(); {page}.wakeTabs()")
+    second = "document.querySelector('[data-truiter-column=second]')"
+    wait(f"return {state} === 'second' && getComputedStyle({second}.previousElementSibling).opacity === '1' && getComputedStyle({second}).opacity === '0'")
+    execute(f"{second}.innerHTML = '<ul><li>Late</li></ul>'")
+    wait(f"return {state} === null && getComputedStyle({second}).opacity === '1'")
+    # Whoever scrolls doesn't wait.
+    client.navigate(origin + "/home?asleep")
+    assert execute(f"return {state}") == "first second"
+    execute("document.body.style.minHeight = '5000px'; scrollTo(0, 500)")
+    wait(f"return {state} === null")
+    # One column has one set of lines, and it's only for a new page.
+    client.navigate(origin + "/home?asleep")
+    resize(1399)
+    wait(f"return (() => {{ {shape} }})().startsWith('block,1,100|none,')")
+    execute(f"{page}.wake(); {page}.wakeTabs()")
+    wait(f"return {state} === null")
+    resize(1440)
+    feeds("tag", "for-you")
+    revisit()
+    assert execute(f"return {state}") is None
+    # Narrow windows have X's tabs from the start, and so do all if X never finishes.
+    client.navigate(origin + "/home?asleep")
+    resize(1399)
+    wait(f"return {shown('main [role=tab]')} && getComputedStyle({row}, '::before').content === 'none'")
+    resize(1440)
+    wait(f"return !{shown('main [role=tab]')}")
+    execute(f"{page}.eval('const now = performance.now.bind(performance); performance.now = () => now() + 11000')")
+    wait(f"return {shown('main [role=tab]')} && getComputedStyle({row}, '::before').content === 'none'")
+    # If it does finish, the titles are back.
+    execute(f"{page}.wake(); {page}.wakeTabs()")
+    feeds("tag", "for-you")
+    client.navigate(origin + "/home")
+    feeds("tag", "for-you")
     revisit("pinned = []")
     feeds("following", "for-you")
     revisit("pinned = ['tag:9']")
@@ -227,9 +311,16 @@ def check(client, origin, update):
     wait("return document.querySelector('[data-pinned-timeline=for-you]').getAttribute('aria-selected') === 'true'")
     resize(1440)
 
+    # The account button is a circle around its dots.
+    def account_is_round():
+        box = execute("""const [button, dots] = ['.account', '.account svg'].map(selector => document.querySelector(selector).getBoundingClientRect());
+            return [button.width, button.height, dots.left - button.left, dots.top - button.top].map(Math.round).join()""")
+        assert box == "48,48,14,14", box
     nav_is_aligned(True)
+    account_is_round()
     resize(900)
     nav_is_aligned(False)
+    account_is_round()
     named = "document.querySelector('#truiter-nav-lists').dispatchEvent(new PointerEvent('pointerenter')); return document.querySelector('#truiter-nav-lists').title"
     assert execute(named) == "Lists"
     # Short windows keep the items X would move to "More".

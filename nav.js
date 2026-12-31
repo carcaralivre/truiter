@@ -44,6 +44,32 @@
    * }} XRouter
    */
 
+  // A new page has the nav from X's server, and React goes over it later. Until
+  // then nothing can be added to it, and styles.css draws the items in their place.
+  const LOADING = "data-truiter-nav-loading";
+  const MAX_WAIT = 10_000;
+  const root = document.documentElement;
+  let loading = document.readyState === "loading";
+  root.toggleAttribute(LOADING, loading);
+  const loadingTimer = setTimeout(finishLoading, MAX_WAIT);
+
+  function finishLoading() {
+    clearTimeout(loadingTimer);
+    loading = false;
+    root.removeAttribute(LOADING);
+  }
+
+  // The same check as fiberOf in columns.js.
+  /** @param {Element} nav */
+  function isReady(nav) {
+    const key = Object.keys(nav).find(name => name.startsWith("__reactFiber$"));
+    if (!key) return false;
+    for (let node = /** @type {any} */ (nav)[key]; node; node = node.return) {
+      if (!node.alternate && node.flags & (2 | 4096)) return false;
+    }
+    return true;
+  }
+
   /** @type {XRouter | null} */
   let router = null;
 
@@ -84,6 +110,7 @@
   /** @type {Element | null} */
   let observedTemplate = null;
   let timer = 0;
+  let frame = 0;
   let retryDelay = 250;
   const templateObserver = new MutationObserver(syncNavItems);
   const navObserver = new MutationObserver(syncNavItems);
@@ -105,10 +132,15 @@
   function syncNavItems() {
     const nav = mountedNav;
     if (!nav?.isConnected) return;
+    if (loading && !isReady(nav)) {
+      frame ||= requestAnimationFrame(() => { frame = 0; syncNavItems(); });
+      return;
+    }
     const user = xRouter()?.options?.context?.viewerScreenName;
     if (!user) {
       // Logged out, or still loading.
       if (!xRouter()) retry();
+      else finishLoading();
       return;
     }
 
@@ -163,6 +195,7 @@
       previous = current;
     }
     navObserver.observe(nav, { childList: true, subtree: true });
+    finishLoading();
   }
 
   /**
@@ -252,6 +285,8 @@
   document.addEventListener(REPLACE_EVENT, () => {
     for (const observer of [rootObserver, navObserver, templateObserver]) observer.disconnect();
     clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    finishLoading();
     for (const link of document.querySelectorAll(".truiter-nav")) link.remove();
     mountedNav = null;
     router = null;

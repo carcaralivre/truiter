@@ -13,7 +13,7 @@
    * @typedef {{type: any, key: string | null, props: Record<string, any>}} ReactElement
    * @typedef {(props: Record<string, any>) => any} Component
    * @typedef {{
-   *   tag: number, type: any, memoizedProps: any, memoizedState: any,
+   *   tag: number, type: any, flags: number, memoizedProps: any, memoizedState: any,
    *   return: Fiber | null, alternate: Fiber | null,
    * }} Fiber
    * @typedef {Record<string, any> & {fetchTop: Function, refreshOrGoTop: Function}} FeedApi
@@ -29,6 +29,8 @@
   let account = null;
   /** The feeds on screen: a pinned one can have been removed since. */
   let shown = feeds;
+  /** The names over the columns when they were last drawn. */
+  let names = ["", ""];
   /** A feed changed in this visit, so X's saved scroll position isn't for it. */
   let changed = false;
   /** @type {[ApiRef, ApiRef]} */
@@ -124,10 +126,19 @@
     };
   }
 
-  /** @param {Record<string, any>} pinned */
-  function availableFeeds(pinned) {
-    const found = feeds.map(id => DEFAULT_FEEDS.includes(id) || id in pinned ? id : "");
-    return found.map(id => id || /** @type {string} */ (DEFAULT_FEEDS.find(other => !found.includes(other))));
+  /**
+   * Shows what was picked, or Following or For you in place of a timeline which
+   * isn't pinned anymore. X brings the tabs to life after the timeline: until
+   * then, what was picked counts as pinned.
+   * @returns {boolean} Whether the columns change.
+   */
+  function chooseShown() {
+    const pinned = readTabs().map(({ id }) => id);
+    const found = feeds.map(id => !pinned.length || pinned.includes(id) ? id : "");
+    const next = found.map(id => id || /** @type {string} */ (DEFAULT_FEEDS.find(other => !found.includes(other))));
+    if (next.join() === shown.join()) return false;
+    shown = next;
+    return true;
   }
 
   /** @param {Component} original */
@@ -141,7 +152,6 @@
         try {
           const feed = findFeed(only);
           if (!feed) return only;
-          shown = availableFeeds(feed.props.scribes);
           const [id, secondId] = shown;
           const first = withFeed(only, feed, { id, api: shareApi(feed.props.api) });
           const second = withFeed(only, feed, { id: secondId, api: apis[1], onEntriesRendered() {} });
@@ -161,14 +171,28 @@
     return wrapper;
   }
 
+  /**
+   * React's object for an element. While React goes over the page it got from X,
+   * the objects are there, but not ready to change (its own isMounted looks at
+   * the same flags: Placement and Hydrating).
+   * @param {Element} element @returns {Fiber | null}
+   */
+  function fiberOf(element) {
+    const key = Object.keys(element).find(name => name.startsWith("__reactFiber$"));
+    /** @type {Fiber | null} */
+    const fiber = key ? /** @type {any} */ (element)[key] : null;
+    for (let node = fiber; node; node = node.return) {
+      if (!node.alternate && node.flags & (2 | 4096)) return null;
+    }
+    return fiber;
+  }
+
   /** The component which picks the timeline. @returns {Fiber | null} */
   function findPicker() {
     const header = document.querySelector(TAB)?.closest("header");
     for (const element of header?.parentElement?.children ?? []) {
       if (element === header) continue;
-      const key = Object.keys(element).find(name => name.startsWith("__reactFiber$"));
-      /** @type {Fiber | null | undefined} */
-      const fiber = key ? /** @type {any} */ (element)[key].return : null;
+      const fiber = fiberOf(element)?.return;
       if (typeof fiber?.type === "function" && "onEntriesRendered" in fiber.memoizedProps &&
           "insertion" in fiber.memoizedProps) return fiber;
     }
@@ -194,21 +218,131 @@
   }
 
   // content.js keeps the choice of each account in the extension's storage.
-  /** @returns {boolean} whether there's a choice to show */
   function load() {
     const current = /(?:^|; )twid=u(?:%3D|=)(\d+)/.exec(document.cookie)?.[1] ?? "";
-    if (current === account) return false;
+    if (current === account) return;
     let stored;
-    try { stored = JSON.parse(document.getElementById("cpftSettings")?.textContent ?? "").columns; } catch { /* Not ready */ }
-    if (!stored) return false;
+    try { stored = JSON.parse(document.getElementById("cpftSettings")?.textContent ?? ""); } catch { /* Not ready */ }
+    if (!stored?.columns) return;
     account = current;
-    feeds = stored[account] ?? DEFAULT_FEEDS;
-    return true;
+    feeds = stored.columns[account] ?? DEFAULT_FEEDS;
+    names = stored.columnNames?.[account] ?? ["", ""];
+    names.forEach((name, column) => root.style.setProperty(`--truiter-title-${column + 1}`, cssString(name)));
   }
 
   function save() {
-    document.dispatchEvent(new CustomEvent("truiter:columns", { detail: JSON.stringify({ account, feeds }) }));
+    document.dispatchEvent(new CustomEvent("truiter:columns", { detail: JSON.stringify({ account, feeds, names }) }));
   }
+
+  /** @param {string} text */
+  function cssString(text) {
+    return `"${text.replace(/["\\\n\r\f]/g, character => `\\${character.charCodeAt(0).toString(16)} `)}"`;
+  }
+
+  // X sends Home with its tabs already drawn, and takes a moment to bring it to
+  // life. Until then the page can't change, as React expects it like it came, so
+  // styles.css shows the two titles and columns over X's own markup. If the wait
+  // is too long, something changed in X: its tabs come back.
+  const root = document.documentElement;
+  const MAX_WAIT = 10_000;
+  let waitingSince = 0;
+  let frame = 0;
+  root.setAttribute("data-truiter-columns", "");
+
+  /** @param {boolean} ready */
+  function wait(ready) {
+    if (ready || !document.querySelector(TAB)) {
+      waitingSince = 0;
+      root.toggleAttribute("data-truiter-columns", !failed);
+      return;
+    }
+    waitingSince ||= performance.now();
+    if (performance.now() - waitingSince > MAX_WAIT) root.removeAttribute("data-truiter-columns");
+    else frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      if (enabled) mount();
+    });
+  }
+
+  //#region Loading
+  // A new page of Home shows gray lines (styles.css) until its columns have what
+  // they'll keep: X draws a timeline first, and script.js takes posts out later.
+  const STEADY_FRAMES = 6;
+  const STEADY_TIME = 120;
+  /**
+   * How long a column waits for the other one. Pauses, like those of a tab in
+   * the background, only count as one frame.
+   */
+  const MAX_APART = 1000;
+  const MAX_FRAME = 50;
+  /** The columns with gray lines. */
+  let loading = new Set(["first", "second"]);
+  /** @type {Record<string, {look: string, since: number, frames: number}>} */
+  const looks = {};
+  let apart = 0;
+  let lastFrame = 0;
+
+  /** What a column has on screen, or "" while there's nothing. @param {Element | null | undefined} column */
+  function lookOf(column) {
+    if (!column) return "";
+    const rows = [...column.querySelectorAll("ul > li")].map(row => row.getBoundingClientRect())
+      .filter(({ height, top, bottom }) => height > 1 && bottom > 0 && top < innerHeight)
+      .map(({ top, height }) => `${Math.round(top)}+${Math.round(height)}`);
+    if (rows.length) return rows.join();
+    // No posts, or an error.
+    return column.querySelector('[class~="motion-safe:x-skeleton-shimmer"]') ? "" : column.textContent?.trim() ?? "";
+  }
+
+  /** @param {string} name @param {Element | null | undefined} column @param {number} now */
+  function isSteady(name, column, now) {
+    const look = lookOf(column);
+    const last = looks[name];
+    if (!look || look !== last?.look) {
+      looks[name] = { look, since: now, frames: 0 };
+      return false;
+    }
+    return ++last.frames >= STEADY_FRAMES && now - last.since >= STEADY_TIME;
+  }
+
+  function watchLoading() {
+    if (!enabled || !loading.size) return;
+    // Whoever scrolls already is past the lines.
+    if (location.pathname !== "/home" || scrollY > 100) return finishLoading();
+    const two = wide.matches && !failed;
+    const page = document.querySelector(TAB)?.closest("header")?.parentElement;
+    const second = page?.querySelector(':scope > [data-truiter-column="second"]');
+    const first = second ? second.previousElementSibling : picker && !two ? page?.lastElementChild : null;
+    const now = performance.now();
+    /** @type {string[]} */
+    const ready = [];
+    if (isSteady("first", first, now)) ready.push("first");
+    if (!two || isSteady("second", second, now)) ready.push("second");
+    const waiting = [...loading].filter(name => !ready.includes(name));
+    if (!waiting.length) return finishLoading();
+    if (two && ready.length) apart += Math.min(now - lastFrame, MAX_FRAME);
+    lastFrame = now;
+    if (apart > MAX_APART) {
+      loading = new Set(waiting);
+      root.setAttribute("data-truiter-loading", waiting.join(" "));
+    }
+    requestAnimationFrame(watchLoading);
+  }
+
+  function finishLoading() {
+    if (!loading.size) return;
+    loading.clear();
+    // The posts fade in before the rest of the styles go.
+    root.setAttribute("data-truiter-loading", "");
+    setTimeout(() => root.removeAttribute("data-truiter-loading"), 300);
+  }
+
+  if (document.readyState === "loading" && location.pathname === "/home" && matchMedia("(min-width: 768px)").matches) {
+    root.setAttribute("data-truiter-loading", [...loading].join(" "));
+    requestAnimationFrame(watchLoading);
+    // Whatever happens, Home doesn't stay behind the lines.
+    setTimeout(finishLoading, MAX_WAIT);
+  } else loading.clear();
+  //#endregion
 
   /** @type {Fiber | null} */
   let picker = null;
@@ -217,19 +351,22 @@
   function mount() {
     if (location.pathname !== "/home" && !document.querySelector(TAB)) return;
     picker = findPicker();
-    const loaded = load();
+    load();
+    const moved = chooseShown();
     if (picker && !originals.has(picker.type)) {
       failed = changed = false;
       open = -1;
       setType(picker, wrap(picker.type));
-    } else if (picker && loaded) render(picker);
+    } else if (picker && moved) render(picker);
     syncTitles();
+    wait(picker !== null && (failed || !wide.matches || titles.isConnected));
   }
 
   function update() {
     picker = findPicker();
     if (picker && originals.has(picker.type)) render(picker);
     syncTitles();
+    wait(picker !== null && (failed || !wide.matches || titles.isConnected));
   }
 
   //#region Titles
@@ -276,14 +413,17 @@
   // X's tabs stay in the page, hidden, and tell which timelines there are.
   /** @param {Element} tab @returns {{id: string, name: string} | null} */
   function readTab(tab) {
-    const key = Object.keys(tab).find(name => name.startsWith("__reactFiber$"));
-    /** @type {Fiber | null} */
-    let fiber = key ? /** @type {any} */ (tab)[key] : null;
+    let fiber = fiberOf(tab);
     for (let depth = 0; fiber && depth < 10; fiber = fiber.return, depth++) {
       const { value, children } = fiber.memoizedProps ?? {};
       if (typeof value === "string" && typeof children === "string") return { id: value, name: children };
     }
     return null;
+  }
+
+  function readTabs() {
+    return [...document.querySelector(TAB)?.closest('[role="tablist"]')?.querySelectorAll('[role="tab"]') ?? []]
+      .map(readTab).filter(tab => tab !== null);
   }
 
   /** X's button to pin and remove timelines. @returns {HTMLElement | null | undefined} */
@@ -298,12 +438,18 @@
       titles.remove();
       return;
     }
-    const options = [...tablist.querySelectorAll('[role="tab"]')].map(readTab).filter(option => option !== null);
+    const options = readTabs();
+    if (!options.length) return;
     const manage = manageButton()?.getAttribute("aria-label") ?? "";
     const next = JSON.stringify([options, manage, shown, open]);
     if (next !== drawn) {
       drawn = next;
       draw(options, manage);
+    }
+    const current = shown.map(feed => options.find(({ id }) => id === feed)?.name ?? "");
+    if (account !== null && current.every(Boolean) && current.join("\n") !== names.join("\n")) {
+      names = current;
+      save();
     }
     const section = [...header.children].find(child => child.contains(tablist));
     if (section && section.nextElementSibling !== titles) section.after(titles);
