@@ -155,6 +155,12 @@ def check(client, origin, update):
         wait("return !document.body.classList.contains('HomeTimeline')")
         execute(f"{page}.navigate('/home')")
     feeds("following", "for-you")
+    # Short timelines, like the gray lines while they load, don't push each other down.
+    assert execute("""const page = document.querySelector('main > div');
+        page.style.minHeight = '3000px';
+        const gap = document.querySelector('main .feed').getBoundingClientRect().top - document.querySelector('main header').getBoundingClientRect().bottom;
+        page.style.minHeight = '';
+        return Math.round(gap)""") == 0
     # X refreshes the open timeline, and the other one goes along.
     assert execute(f"{page}.eval('refreshed.length = 0; feedApi.current.fetchTop()'); return {page}.eval('refreshed.join()')") == "for-you,following"
     # Going to the top is up to the first one: two at once would leave the page displaced.

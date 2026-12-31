@@ -30,11 +30,13 @@ body:is(.Chat, .Calls, .Grok) div:has(> main):not(:has(> aside)) {
   grid-template-columns: minmax(0, 1fr) !important;
 }
 
-/* Two timelines on Home (columns.js). The header and the composer go over both. */
+/* Two timelines on Home (columns.js). The header and the composer go over both,
+   and stay at the top while the timelines are too short to fill the window. */
 main :has(> [data-truiter-column="second"]) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
+  align-content: start;
 }
 main :has(> [data-truiter-column="second"]) > :not([data-truiter-column="second"], :nth-last-child(2)) {
   grid-column: 1 / -1;
