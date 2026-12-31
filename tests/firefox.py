@@ -95,18 +95,19 @@ def check(client, origin, update):
     resize(1440)
     wait("return document.body.classList.contains('HomeTimeline')")
     wait("return document.querySelector('[data-pinned-timeline=following]').getAttribute('aria-selected') === 'true'")
-    wait("""return [...document.querySelectorAll('main li')].map(row => Boolean(row.firstElementChild.getClientRects().length)).join()
+    wait("""return [...document.querySelectorAll('main li')].slice(0, 4).map(row => Boolean(row.firstElementChild.getClientRects().length)).join()
             === 'true,false,false,false'""")
     assert not execute(f"return {shown('aside')} || {shown('#grok-dock')} || {shown('#chat-dock')} || {shown('[data-engagement-action=share]')}")
     # The content fills the window, past X's 1280px and 600px limits. Text doesn't.
-    for width, margin in ((1440, 70), (1920, 70), (900, 70), (600, 0)):
+    for width, margin in ((1399, 70), (1440, 70), (1920, 70), (900, 70), (600, 0)):
         resize(width)
+        wait(f"return document.querySelectorAll('main .feed').length === {2 if width >= 1400 else 1}")
         left, right = execute("""const main = document.querySelector('main').getBoundingClientRect();
             return [main.left - document.querySelector('[data-app-frame-nav]').getBoundingClientRect().right,
                     document.documentElement.clientWidth - main.right]""")
         assert abs(left) < 1 and abs(right - margin) < 1, (width, left, right)
         text, media = execute("return ['.wrap-anywhere', '.media'].map(name => document.querySelector(`main article ${name}`).getBoundingClientRect().width)")
-        assert text == min(media, 900) and (media > 900) == (width >= 1440), (width, text, media)
+        assert text == min(media, 900) and (media > 900) == (width == 1399), (width, text, media)
     resize(1440)
     # So do Calls and Grok, and Chat along with the column next to it.
     for path, body, last in (("/i/calls", "Calls", "main"), ("/i/grok", "Grok", "main"), ("/i/chat", "Chat", ".content")):
@@ -118,11 +119,43 @@ def check(client, origin, update):
             right = execute(f"""const box = document.querySelector('{last}');
                 return document.documentElement.clientWidth - box.getBoundingClientRect().right + parseFloat(getComputedStyle(box).paddingRight)""")
             assert abs(right - margin) < 1, (path, width, right)
+            # X hides the names in the nav on Grok and Chat.
+            assert execute("return Boolean(document.querySelector('nav .label').getBoundingClientRect().width)") == (width > 1100), (path, width)
     resize(1440)
     assert execute(f"return {shown('aside')}")
     execute("window.wrappedJSObject.navigate('/home')")
     wait("return document.body.classList.contains('HomeTimeline')")
     wait("return document.querySelector('[data-pinned-timeline=following]').getAttribute('aria-selected') === 'true'")
+    # A wide window has a second timeline, filtered like the first.
+    columns = """[...document.querySelectorAll('main .feed')].map(feed => {
+        const box = feed.getBoundingClientRect();
+        const rows = [...feed.querySelectorAll('li')].map(row => row.firstElementChild.getClientRects().length ? 'shown' : 'hidden');
+        return [feed.querySelector('[id^="urt:"]').id.split(':')[2], Math.round(box.width), ...rows].join();
+      })"""
+    first = "document.querySelector('main [role=tablist]').getBoundingClientRect().left === document.querySelector('main [role=tab][aria-selected=true]').getBoundingClientRect().left"
+    def feeds(*names):
+        width = execute("return document.querySelector('main').getBoundingClientRect().width") / max(1, len(names))
+        want = [f"{name},{round(width)},shown,hidden,hidden,hidden" for name in names]
+        wait(f"return JSON.stringify({columns}) === {json.dumps(json.dumps(want, separators=(',', ':')))} && {first if len(names) > 1 else 'true'}")
+    feeds("following", "for-you")
+    # They refresh together.
+    assert execute("const page = window.wrappedJSObject; page.eval('refreshed.length = 0; feedApi.current.fetchTop()'); return page.eval('refreshed.join()')") == "for-you,following"
+    # The open tab goes first, and narrow windows only have that one.
+    client.find_element("css selector", "[data-pinned-timeline=for-you]").click()
+    feeds("for-you", "following")
+    resize(1399)
+    feeds("for-you")
+    resize(1400)
+    feeds("for-you", "following")
+    client.find_element("css selector", "[data-pinned-timeline=following]").click()
+    feeds("following", "for-you")
+    # Each visit to Home gets it, and an error in it leaves the first alone.
+    execute("window.wrappedJSObject.navigate('/settings'); window.wrappedJSObject.eval('feedError = true')")
+    execute("window.wrappedJSObject.navigate('/home')")
+    feeds("following")
+    execute("window.wrappedJSObject.navigate('/settings'); window.wrappedJSObject.eval('feedError = false')")
+    execute("window.wrappedJSObject.navigate('/home')")
+    feeds("following", "for-you")
     # X's own tabs still work.
     client.find_element("css selector", "[data-pinned-timeline=for-you]").click()
     wait("return document.querySelector('[data-pinned-timeline=for-you]').getAttribute('aria-selected') === 'true'")
@@ -287,13 +320,13 @@ def check(client, origin, update):
     assert execute(f"return {stored}") == "ignore"
     execute("window.wrappedJSObject.navigate('/home')")
     wait("return document.body.classList.contains('HomeTimeline')")
-    wait("""return [...document.querySelectorAll('main li')].map(row => Boolean(row.firstElementChild.getClientRects().length)).join()
+    wait("""return [...document.querySelectorAll('main li')].slice(0, 4).map(row => Boolean(row.firstElementChild.getClientRects().length)).join()
             === 'true,false,false,false'""")
 
     for tab in (original, other):
         client.switch_to_window(tab)
         assert not execute("return document.documentElement.dataset.truiterError || ''")
-    print("Firefox: timelines, navigation, search, focused Tweet, block confirmation, List Retweets, and updating with open tabs passed")
+    print("Firefox: timelines, both columns, navigation, search, focused Tweet, block confirmation, List Retweets, and updating with open tabs passed")
 
 
 def main():
