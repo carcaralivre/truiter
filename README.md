@@ -24,7 +24,7 @@ A slimmed-down build of [Control Panel for Twitter](https://github.com/insin/con
 
 ## Privacy
 
-Nothing is sent to the developer or to third parties. To show an account’s country, Truiter asks X’s own API, with your open session. In the browser, it stores only the Retweets setting for Lists and the timelines of the two columns. Truiter is independent and not affiliated with X Corp. or Control Panel for Twitter.
+Nothing is sent to the developer or to third parties. To show an account’s country, Truiter asks X’s own API, with your open session. In the browser, it stores only the Retweets setting for Lists and the timelines of the two columns, with their names. Truiter is independent and not affiliated with X Corp. or Control Panel for Twitter.
 
 ## Development
 

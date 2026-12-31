@@ -164,6 +164,11 @@ def check(client, origin, update):
     wait("return scrollY === 1000")
     assert execute(go_top) == "following top"
     execute("document.body.style.minHeight = ''; scrollTo(0, 0)")
+    # The name and its arrow are in the middle of the title, and it's under the middle of the column.
+    left, right, middle = execute(f"""const [name, arrow, title, cell] = ['span', 'svg', null, null].map((part, index) =>
+          (part ? {titles}[1].querySelector(part) : index === 2 ? {titles}[1] : {titles}[1].parentElement).getBoundingClientRect());
+        return [name.left - title.left, title.right - arrow.right + arrow.width / 4, title.left + title.width / 2 - cell.left - cell.width / 2]""")
+    assert abs(left - right) < 1 and abs(middle) < 1, (left, right, middle)
     # The list has X's order, what's in each column, and the way to pin others.
     open_list(1)
     assert execute(f"return {menu}.map(item => [item.textContent, item.getAttribute('aria-checked'), item.getAttribute('aria-label')].join())") == [
@@ -202,6 +207,37 @@ def check(client, origin, update):
     resize(1400)
     feeds("tag", "for-you")
     # A new page has the same choice, and so does a pinned timeline which comes back.
+    client.navigate(origin + "/home")
+    feeds("tag", "for-you")
+    # While X loads it, Home already has the names of the last visit and two columns,
+    # with nothing added to X's markup.
+    row = "document.querySelector('main .tabs')"
+    loading = f"""const title = part => getComputedStyle({row}, part).content;
+        const lines = [...document.querySelectorAll('main .lines > div')].map(line => Math.round(line.getBoundingClientRect().top));
+        return [title('::before'), title('::after'), {shown('main [role=tab]')}, {shown('#manage')},
+          lines[0] === lines[2] && lines[0] < lines[1] &&
+            getComputedStyle(document.querySelector('main .composer > div')).columnCount === 'auto', document.querySelectorAll('#truiter-columns').length].join('|')"""
+    client.navigate(origin + "/home?asleep")
+    wait(f"return (() => {{ {loading} }})() === '\"Soccer\"|\"For you\"|false|false|true|0'")
+    execute(f"{page}.wake()")
+    # The timelines are already the ones of the last visit, and the names stay until the titles can take over.
+    wait(f"return {columns}.map(column => column.split(',')[0]).join() === 'tag,for-you'")
+    assert execute(f"return (() => {{ {loading} }})()").startswith('"Soccer"|"For you"|false|false|')
+    execute(f"{page}.wakeTabs()")
+    feeds("tag", "for-you")
+    # Following is what X opens by itself.
+    assert execute(f"return {page}.eval('drawnFeeds.slice(1).filter(id => id === \\'following\\').length')") == 0
+    # Narrow windows have X's tabs from the start, and so do all if X never finishes.
+    client.navigate(origin + "/home?asleep")
+    resize(1399)
+    wait(f"return {shown('main [role=tab]')} && getComputedStyle({row}, '::before').content === 'none'")
+    resize(1440)
+    wait(f"return !{shown('main [role=tab]')}")
+    execute(f"{page}.eval('const now = performance.now.bind(performance); performance.now = () => now() + 11000')")
+    wait(f"return {shown('main [role=tab]')} && getComputedStyle({row}, '::before').content === 'none'")
+    # If it does finish, the titles are back.
+    execute(f"{page}.wake(); {page}.wakeTabs()")
+    feeds("tag", "for-you")
     client.navigate(origin + "/home")
     feeds("tag", "for-you")
     revisit("pinned = []")

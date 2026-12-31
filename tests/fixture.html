@@ -103,6 +103,7 @@ const refreshed = [];
 let feedError = false;
 function Feed({api, id}) {
   if (feedError && id === 'for-you') throw new Error('No feed');
+  drawnFeeds.push(id);
   api.current = {fetchTop: () => refreshed.push(id), refreshOrGoTop: () => refreshed.push(id + ' top')};
   return timeline(`urt:home:${id}:1`, [tweet(10), tweet(11, {social: 'icon-repost-fill'}), AD, SUGGESTIONS]);
 }
@@ -113,6 +114,17 @@ function Picker({insertion, onEntriesRendered}) {
     element(Feed, {api: feedApi, id: tab, insertion, onEntriesRendered, options: {'for-you': {}, following: {}}, scribes: Object.fromEntries(pinned.map(id => [id, {}]))})}, tab)});
 }
 let picker = null;
+// Home as X's server sends it, before React takes over: tabs and gray lines.
+let asleep = location.search === '?asleep';
+const drawnFeeds = [];
+function wake() {
+  asleep = false;
+  mountPicker();
+}
+// X does the header after the timeline.
+function wakeTabs() {
+  for (const button of main.querySelectorAll('[role="tab"]')) button.__reactFiber$fixture.flags = 0;
+}
 function draw(node) {
   if (typeof node !== 'object' || !node) return node ?? '';
   if (Array.isArray(node)) return node.map(draw).join('');
@@ -173,10 +185,14 @@ function render() {
         other.setAttribute('aria-selected', String(other === button));
         other.toggleAttribute('data-active', other === button);
       }
-      drawPicker();
+      if (!asleep) drawPicker();
     });
   }
-  if (name === 'home') {
+  if (name === 'home' && asleep) {
+    // React has started on it, and isn't done: Hydrating is 4096.
+    for (const button of main.querySelectorAll('[role="tab"]')) button.__reactFiber$fixture.flags = 4096;
+    main.firstElementChild.append(el('<div class="composer"><div><div><div class="motion-safe:has-[img[data-loading]]:x-skeleton-shimmer"></div></div></div></div>'), el(`<div><div><div class="lines">${'<div><div class="motion-safe:x-skeleton-shimmer">Loading</div></div>'.repeat(4)}</div></div></div>`));
+  } else if (name === 'home') {
     mountPicker();
     main.querySelector('#manage').onclick = () => { document.body.dataset.managed = 'yes'; };
   }

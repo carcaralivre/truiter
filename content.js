@@ -5,7 +5,7 @@ const existing = document.getElementById("cpftSettings");
 const settings = existing ?? document.createElement("script");
 let listRetweets = "ignore";
 let revision = 0;
-/** The timelines of Home's columns, by account. @type {Record<string, string[]> | undefined} */
+/** The timelines of Home's columns and their names, by account. @type {Record<string, unknown> | undefined} */
 let columns;
 
 /** @param {unknown} value */
@@ -54,17 +54,19 @@ let pendingWrite = Promise.resolve();
 // columns.js runs in the page's world, so what it sends is checked here.
 document.addEventListener("truiter:columns", event => {
   if (browser.extension.inIncognitoContext) return;
-  /** @type {{account?: unknown, feeds?: unknown}} */
+  /** @type {{account?: unknown, feeds?: unknown, names?: unknown}} */
   let choice;
   try { choice = JSON.parse(String(/** @type {CustomEvent} */ (event).detail)); } catch { return; }
-  const { account, feeds } = choice ?? {};
+  const { account, feeds, names } = choice ?? {};
   if (typeof account !== "string" || !/^\d{0,20}$/.test(account)) return;
   if (!Array.isArray(feeds) || feeds.length !== 2 || feeds[0] === feeds[1] ||
       !feeds.every(id => typeof id === "string" && /^[\w:-]{1,100}$/.test(id))) return;
+  if (!Array.isArray(names) || names.length !== 2 ||
+      !names.every(name => typeof name === "string" && name.length <= 100)) return;
   pendingWrite = pendingWrite.then(async () => {
     try {
       const stored = await browser.storage.local.get({ columns: {} });
-      await browser.storage.local.set({ columns: { ...stored.columns, [account]: feeds } });
+      await browser.storage.local.set({ columns: { ...stored.columns, [account]: { feeds, names } } });
     } catch (error) {
       console.warn("Truiter: could not save the columns", error);
     }

@@ -44,6 +44,44 @@ main :has(> [data-truiter-column="second"]) > :not([data-truiter-column="second"
   border-inline-start: 1px solid var(--x-border-divider, rgb(127 127 127 / 25%));
 }
 
+/* While Home loads, X's own markup takes the same shape: the titles of the last
+   visit instead of the tabs, and its gray lines in two columns. */
+@media (min-width: 1400px) {
+  :root[data-truiter-columns] main header:not(:has(> #truiter-columns)) :has(> [role="tablist"] [data-pinned-timeline]) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    color: var(--x-fg-primary, CanvasText);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+  }
+  :root[data-truiter-columns] main header:not(:has(> #truiter-columns)) :has(> [role="tablist"] [data-pinned-timeline]) > * {
+    display: none !important;
+  }
+  /* The name is where it will be next to its arrow. */
+  :root[data-truiter-columns] main header :has(> [role="tablist"] [data-pinned-timeline])::before,
+  :root[data-truiter-columns] main header :has(> [role="tablist"] [data-pinned-timeline])::after {
+    content: var(--truiter-title-1, "");
+    overflow: hidden;
+    padding-inline: 24px 42px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :root[data-truiter-columns] main header :has(> [role="tablist"] [data-pinned-timeline])::after {
+    content: var(--truiter-title-2, "");
+  }
+  :root[data-truiter-columns] main header:has([data-pinned-timeline]):not(:has(> #truiter-columns)) ~ div:not([data-truiter-column], :has(~ [data-truiter-column])) :has(> * > .motion-safe\:x-skeleton-shimmer) {
+    columns: 2;
+    column-gap: 0;
+    column-rule: 1px solid var(--x-border-divider, rgb(127 127 127 / 25%));
+    max-width: none;
+  }
+  :root[data-truiter-columns] main header:has([data-pinned-timeline]):not(:has(> #truiter-columns)) ~ div:not([data-truiter-column], :has(~ [data-truiter-column])) :has(> .motion-safe\:x-skeleton-shimmer) {
+    break-inside: avoid;
+  }
+}
+
 /* The title of each column, in place of X's tabs, opens the list of timelines. */
 main header:has(> #truiter-columns) :has(> [role="tablist"]) {
   display: none !important;
@@ -98,15 +136,12 @@ main header:has(> #truiter-columns) :has(> [role="tablist"]) {
 }
 /* The arrow has its place from the start, so the name doesn't move. */
 #truiter-columns > div > button {
-  position: relative;
+  gap: 4px;
   max-width: calc(100% - 16px);
-  padding: 8px 32px;
+  padding-block: 8px;
+  padding-inline: 16px 12px;
   border-radius: 999px;
   font-weight: 600;
-}
-#truiter-columns > div > button > svg {
-  position: absolute;
-  inset-inline-end: 10px;
 }
 @media (hover: hover) {
   #truiter-columns > div > button:not(:hover, :focus-visible, [aria-expanded="true"]) > svg {
