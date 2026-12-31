@@ -222,13 +222,11 @@
     const current = /(?:^|; )twid=u(?:%3D|=)(\d+)/.exec(document.cookie)?.[1] ?? "";
     if (current === account) return;
     let stored;
-    try { stored = JSON.parse(document.getElementById("cpftSettings")?.textContent ?? "").columns; } catch { /* Not ready */ }
-    if (!stored) return;
+    try { stored = JSON.parse(document.getElementById("cpftSettings")?.textContent ?? ""); } catch { /* Not ready */ }
+    if (!stored?.columns) return;
     account = current;
-    // Version 3.3 stored only the timelines.
-    const choice = Array.isArray(stored[account]) ? { feeds: stored[account] } : stored[account];
-    feeds = choice?.feeds ?? DEFAULT_FEEDS;
-    names = choice?.names ?? ["", ""];
+    feeds = stored.columns[account] ?? DEFAULT_FEEDS;
+    names = stored.columnNames?.[account] ?? ["", ""];
     names.forEach((name, column) => root.style.setProperty(`--truiter-title-${column + 1}`, cssString(name)));
   }
 

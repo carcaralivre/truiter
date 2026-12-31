@@ -5,13 +5,15 @@ const existing = document.getElementById("cpftSettings");
 const settings = existing ?? document.createElement("script");
 let listRetweets = "ignore";
 let revision = 0;
-/** The timelines of Home's columns and their names, by account. @type {Record<string, unknown> | undefined} */
+/** The timelines of Home's columns, by account. @type {Record<string, string[]> | undefined} */
 let columns;
+/** Their names. @type {Record<string, string[]>} */
+let columnNames = {};
 
 /** @param {unknown} value */
 function publish(value) {
   listRetweets = value === "hide" ? "hide" : "ignore";
-  settings.textContent = JSON.stringify({ listRetweets, columns });
+  settings.textContent = JSON.stringify({ listRetweets, columns, columnNames });
 }
 
 if (!existing) {
@@ -23,8 +25,9 @@ if (!existing) {
 
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (changes.columns) {
-    columns = changes.columns.newValue ?? {};
+  if (changes.columns || changes.columnNames) {
+    if (changes.columns) columns = changes.columns.newValue ?? {};
+    if (changes.columnNames) columnNames = changes.columnNames.newValue ?? {};
     publish(listRetweets);
   }
   if (!changes.listRetweets) return;
@@ -32,8 +35,8 @@ browser.storage.onChanged.addListener((changes, area) => {
   publish(changes.listRetweets.newValue);
 });
 
-browser.storage.local.get({ listRetweets: "ignore", columns: {} }).then(stored => {
-  columns ??= stored.columns;
+browser.storage.local.get({ listRetweets: "ignore", columns: {}, columnNames: {} }).then(stored => {
+  if (!columns) ({ columns, columnNames } = stored);
   publish(revision === 0 ? stored.listRetweets : listRetweets);
 }).catch(error => {
   console.warn("Truiter: could not read the preferences", error);
@@ -65,8 +68,11 @@ document.addEventListener("truiter:columns", event => {
       !names.every(name => typeof name === "string" && name.length <= 100)) return;
   pendingWrite = pendingWrite.then(async () => {
     try {
-      const stored = await browser.storage.local.get({ columns: {} });
-      await browser.storage.local.set({ columns: { ...stored.columns, [account]: { feeds, names } } });
+      const stored = await browser.storage.local.get({ columns: {}, columnNames: {} });
+      await browser.storage.local.set({
+        columns: { ...stored.columns, [account]: feeds },
+        columnNames: { ...stored.columnNames, [account]: names },
+      });
     } catch (error) {
       console.warn("Truiter: could not save the columns", error);
     }
