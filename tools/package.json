@@ -2,14 +2,14 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@babel/parser": "^8.0.7",
-    "@babel/traverse": "^8.0.7",
+    "@babel/parser": "^8.1.9",
+    "@babel/traverse": "^8.1.8",
     "@babel/types": "^8.0.6",
-    "recast": "^0.24.0"
+    "recast": "^0.25.3"
   },
   "devDependencies": {
     "@types/firefox-webext-browser": "143.0.1",
-    "typescript": "5.9.3",
+    "typescript": "7.1.2",
     "web-ext": "10.10.0"
   },
   "scripts": {
